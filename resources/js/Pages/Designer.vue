@@ -5,7 +5,7 @@ import { useForm, router } from "@inertiajs/vue3";
 import axios from "axios";
 import { VueFlow, Handle, useVueFlow } from "@vue-flow/core";
 import { Controls } from "@vue-flow/controls";
-import { notify } from "@/composables/useToast";
+import { notify } from '@/composables/useToast';
 import GlowCard from "@/Components/GlowCard.vue";
 import JetDialogModal from "@/Jetstream/DialogModal.vue";
 import JetInput from "@/Jetstream/Input.vue";
@@ -398,6 +398,7 @@ const loadSchema = () => {
       data: {
         name: entity.name,
         table: entity.table,
+        singular_label: entity.singular_label || entity.name,
         plural_label: entity.plural_label || entity.name + 's',
         icon: entity.icon || 'table',
         fields: (entity.fields || []).map(f => {
@@ -563,6 +564,7 @@ const addEntity = () => {
     data: {
       name: newName,
       table: newTable,
+      singular_label: newName,
       plural_label: newName + 's',
       icon: 'table',
       fields: [
@@ -583,6 +585,7 @@ const serializeSchema = () => {
     id: node.id,
     name: node.data.name,
     table: node.data.table,
+    singular_label: node.data.singular_label || node.data.name,
     plural_label: node.data.plural_label,
     icon: node.data.icon,
     position: { x: node.position.x, y: node.position.y },
@@ -785,7 +788,8 @@ const inputTypes = [
   { name: 'Interruptor (Toggle)', value: 'toggle' },
   { name: 'Área de Texto', value: 'textarea' },
   { name: 'Fecha', value: 'date' },
-  { name: 'Archivo / Imagen', value: 'file' }
+  { name: 'Archivo / Imagen', value: 'file' },
+  { name: 'Galería de Imágenes', value: 'gallery' }
 ];
 
 const relationTypes = [
@@ -1242,12 +1246,16 @@ onUnmounted(() => {
               <!-- Table details -->
               <div class="space-y-3">
                 <div>
-                  <JetLabel for="e-name" value="Nombre del Modelo (Singular)" />
-                  <JetInput id="e-name" v-model="selectedNode.data.name" type="text" class="mt-1 block w-full text-sm font-semibold" :disabled="selectedNode.data.is_system" />
+                  <JetLabel for="e-name" value="Nombre de Clase PHP (PascalCase, sin espacios)" />
+                  <JetInput id="e-name" v-model="selectedNode.data.name" type="text" class="mt-1 block w-full text-sm font-mono font-semibold" :disabled="selectedNode.data.is_system" />
                 </div>
                 <div>
                   <JetLabel for="e-table" value="Nombre de Tabla" />
                   <JetInput id="e-table" v-model="selectedNode.data.table" type="text" class="mt-1 block w-full text-sm font-mono" :disabled="selectedNode.data.is_system" />
+                </div>
+                <div>
+                  <JetLabel for="e-singular" value="Etiqueta Singular (Títulos UI)" />
+                  <JetInput id="e-singular" v-model="selectedNode.data.singular_label" type="text" class="mt-1 block w-full text-sm" :disabled="selectedNode.data.is_system" />
                 </div>
                 <div class="flex items-end gap-2">
                   <div class="flex-1">
@@ -1399,7 +1407,7 @@ onUnmounted(() => {
                         <JetLabel :for="`f-def-${index}`" value="Valor Default" class="text-[10px]" />
                         <input :id="`f-def-${index}`" v-model="field.default" type="text" class="mt-0.5 block w-full px-2 py-1 bg-dark-surface border border-dark-border text-slate-100 rounded text-xs focus:border-brand-500 focus:ring-0" :disabled="selectedNode.data.is_system" />
                       </div>
-                      <div v-if="field.name !== 'id' && field.input_type === 'file'" class="col-span-2 space-y-2">
+                      <div v-if="field.name !== 'id' && (field.input_type === 'file' || field.input_type === 'gallery')" class="col-span-2 space-y-2">
                         <div>
                           <JetLabel :for="`f-accept-sel-${index}`" value="Formatos Aceptados" class="text-[10px]" />
                           <select 

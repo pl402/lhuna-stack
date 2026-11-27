@@ -18,7 +18,7 @@
     "core_files": [
         {
             "path": "app/Services/CodeGeneratorService.php",
-            "sha256": "02e006852e2b2604d34e4aa8d8339f6ed4063036955667331d7a7e81a9ad6c2b"
+            "sha256": "c2ab2ab533da878492d0b7e63492bd3e06ba1a64b586b4320209bb48631bb8bb"
         },
         {
             "path": "app/Services/LhunaManifestService.php",
@@ -26,7 +26,7 @@
         },
         {
             "path": "app/Http/Controllers/DesignerController.php",
-            "sha256": "f0e7755df5adc738e759e155eaea4f84f5353c02f7eaba829c6d749de30a7313"
+            "sha256": "63821809bc4302318a80380c94684fb9a3c0ceb341a2f1b66d1657ab7adfb304"
         },
         {
             "path": "app/Http/Controllers/ReportController.php",
@@ -215,6 +215,22 @@
             "npm_deps": [],
             "composer_deps": [],
             "props_summary": "modelValue, items, size, surface, ariaLabel, responsiveLabels"
+        },
+        {
+            "id": "ui/base-gallery-upload",
+            "name": "BaseGalleryUpload",
+            "category": "ui",
+            "version": "1.0.0",
+            "description": "Galería drag-and-drop multi-imagen con previsualización, reordenamiento, selección de portada y eliminación",
+            "files": [
+                {
+                    "path": "resources/js/Components/ui/BaseGalleryUpload.vue",
+                    "sha256": "154304530487c4f001dc4bc14461353522344a98393ed833bafa92502c7fee38"
+                }
+            ],
+            "npm_deps": [],
+            "composer_deps": [],
+            "props_summary": "modelValue, accept, maxFiles, coverLabel, storagePrefix, disabled"
         },
         {
             "id": "ui/empty-state",

@@ -127,6 +127,9 @@ class DesignerController extends Controller
         $user = \Auth::user();
         if ($user && ($user->can("configuraciones.index") || $user->hasRole("Administrador"))) {
             $entities = $request->input('entities', []);
+            if ($error = $this->validateEntityIdentifiers($entities)) {
+                return response()->json(['ok' => false, 'message' => $error], 422);
+            }
             
             // Backup old schema first to allow diffing
             $entitiesPath = database_path('metadata/entities.json');
@@ -150,6 +153,9 @@ class DesignerController extends Controller
         $user = \Auth::user();
         if ($user && ($user->can("configuraciones.index") || $user->hasRole("Administrador"))) {
             $entities = $request->input('entities', []);
+            if ($error = $this->validateEntityIdentifiers($entities)) {
+                return response()->json(['ok' => false, 'message' => $error], 422);
+            }
             
             // Get old entities
             $entitiesPath = database_path('metadata/entities.json');
@@ -205,5 +211,23 @@ class DesignerController extends Controller
         } else {
             return response()->json(['ok' => false, 'message' => 'No cuenta con los permisos necesarios.'], 403);
         }
+    }
+
+    private function validateEntityIdentifiers(array $entities): ?string
+    {
+        foreach ($entities as $index => $entity) {
+            $name = (string) ($entity['name'] ?? '');
+            $table = (string) ($entity['table'] ?? '');
+
+            if (! preg_match('/^[A-Z][A-Za-z0-9]*$/', $name)) {
+                return "El nombre de clase PHP '{$name}' (entidad #{$index}) no es válido: debe estar en PascalCase ASCII sin espacios ni acentos (p. ej. OrderItem). Para el título visible en español usa singular_label y plural_label.";
+            }
+
+            if (! preg_match('/^[a-z][a-z0-9_]*$/', $table)) {
+                return "El nombre de tabla '{$table}' de la entidad '{$name}' no es válido: usa minúsculas, dígitos y guiones bajos (snake_case).";
+            }
+        }
+
+        return null;
     }
 }

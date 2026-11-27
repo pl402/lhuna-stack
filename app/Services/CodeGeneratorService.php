@@ -283,7 +283,7 @@ PHP;
             }
 
             $isRequired = (bool) ($field['required'] ?? false);
-            $isFileOrFk = ($fType === 'foreignId' || $fInput === 'file');
+            $isFileOrFk = ($fType === 'foreignId' || $fInput === 'file' || $fInput === 'gallery');
 
             if ($isRequired && $isFileOrFk) {
                 $hasBlockingRequiredField = true;
@@ -291,20 +291,23 @@ PHP;
             }
 
             if ($isFileOrFk) {
-                $payloadLines[] = "            '{$fName}' => null,";
+                $defaultTestVal = $fInput === 'gallery' ? '[]' : 'null';
+                $payloadLines[] = "            '{$fName}' => {$defaultTestVal},";
                 continue;
             }
 
-            $valExpr = match ($fType) {
-                'integer', 'bigInteger' => '10',
-                'decimal', 'float' => '9.5',
-                'boolean' => 'true',
-                'date' => "'2026-01-15'",
-                'datetime', 'timestamp' => "'2026-01-15 10:00:00'",
-                'json' => "'{\"clave\":\"valor\"}'",
-                'text' => "'Descripcion de prueba {$fName}'",
-                default => "'Prueba {$fName}'",
-            };
+            $valExpr = $fInput === 'gallery'
+                ? '[]'
+                : match ($fType) {
+                    'integer', 'bigInteger' => '10',
+                    'decimal', 'float' => '9.5',
+                    'boolean' => 'true',
+                    'date' => "'2026-01-15'",
+                    'datetime', 'timestamp' => "'2026-01-15 10:00:00'",
+                    'json' => "'{\"clave\":\"valor\"}'",
+                    'text' => "'Descripcion de prueba {$fName}'",
+                    default => "'Prueba {$fName}'",
+                };
 
             $payloadLines[] = "            '{$fName}' => {$valExpr},";
         }
@@ -487,6 +490,50 @@ PHP;
                 $deleteUploadsCode .= "            if (\$record->{$fName}) {\n";
                 $deleteUploadsCode .= "                \\Illuminate\\Support\\Facades\\Storage::disk('public')->delete(\$record->{$fName});\n";
                 $deleteUploadsCode .= "            }\n";
+            } elseif ($fInputType === 'gallery') {
+                $rules[] = "'array'";
+                $rules[] = "'max:20'";
+
+                $storeUploadsCode .= "            \$raw_{$fName} = \$request->all()['{$fName}'] ?? [];\n";
+                $storeUploadsCode .= "            \$stored_{$fName} = [];\n";
+                $storeUploadsCode .= "            if (is_array(\$raw_{$fName})) {\n";
+                $storeUploadsCode .= "                ksort(\$raw_{$fName}, SORT_NUMERIC);\n";
+                $storeUploadsCode .= "                foreach (\$raw_{$fName} as \$galleryItem) {\n";
+                $storeUploadsCode .= "                    if (\$galleryItem instanceof \\Illuminate\\Http\\UploadedFile) {\n";
+                $storeUploadsCode .= "                        \$stored_{$fName}[] = \$galleryItem->store('uploads', 'public');\n";
+                $storeUploadsCode .= "                    } elseif (is_string(\$galleryItem) && trim(\$galleryItem) !== '') {\n";
+                $storeUploadsCode .= "                        \$stored_{$fName}[] = trim(\$galleryItem);\n";
+                $storeUploadsCode .= "                    }\n";
+                $storeUploadsCode .= "                }\n";
+                $storeUploadsCode .= "            }\n";
+                $storeUploadsCode .= "            \$datos['{$fName}'] = array_values(\$stored_{$fName});\n";
+
+                $updateUploadsCode .= "            \$existing_{$fName} = is_array(\$record->{$fName}) ? \$record->{$fName} : (json_decode((string) \$record->{$fName}, true) ?: []);\n";
+                $updateUploadsCode .= "            \$raw_{$fName} = \$request->all()['{$fName}'] ?? [];\n";
+                $updateUploadsCode .= "            \$stored_{$fName} = [];\n";
+                $updateUploadsCode .= "            if (is_array(\$raw_{$fName})) {\n";
+                $updateUploadsCode .= "                ksort(\$raw_{$fName}, SORT_NUMERIC);\n";
+                $updateUploadsCode .= "                foreach (\$raw_{$fName} as \$galleryItem) {\n";
+                $updateUploadsCode .= "                    if (\$galleryItem instanceof \\Illuminate\\Http\\UploadedFile) {\n";
+                $updateUploadsCode .= "                        \$stored_{$fName}[] = \$galleryItem->store('uploads', 'public');\n";
+                $updateUploadsCode .= "                    } elseif (is_string(\$galleryItem) && trim(\$galleryItem) !== '') {\n";
+                $updateUploadsCode .= "                        \$stored_{$fName}[] = trim(\$galleryItem);\n";
+                $updateUploadsCode .= "                    }\n";
+                $updateUploadsCode .= "                }\n";
+                $updateUploadsCode .= "            }\n";
+                $updateUploadsCode .= "            foreach (array_diff(array_filter(\$existing_{$fName}, 'is_string'), \$stored_{$fName}) as \$removedPath) {\n";
+                $updateUploadsCode .= "                if (str_starts_with(\$removedPath, 'uploads/')) {\n";
+                $updateUploadsCode .= "                    \\Illuminate\\Support\\Facades\\Storage::disk('public')->delete(\$removedPath);\n";
+                $updateUploadsCode .= "                }\n";
+                $updateUploadsCode .= "            }\n";
+                $updateUploadsCode .= "            \$datos['{$fName}'] = array_values(\$stored_{$fName});\n";
+
+                $deleteUploadsCode .= "            \$existing_{$fName} = is_array(\$record->{$fName}) ? \$record->{$fName} : (json_decode((string) \$record->{$fName}, true) ?: []);\n";
+                $deleteUploadsCode .= "            foreach (\$existing_{$fName} as \$galleryPath) {\n";
+                $deleteUploadsCode .= "                if (is_string(\$galleryPath) && str_starts_with(\$galleryPath, 'uploads/')) {\n";
+                $deleteUploadsCode .= "                    \\Illuminate\\Support\\Facades\\Storage::disk('public')->delete(\$galleryPath);\n";
+                $deleteUploadsCode .= "                }\n";
+                $deleteUploadsCode .= "            }\n";
             } elseif ($field['type'] === 'string') {
                 $rules[] = "'string'";
                 $rules[] = "'max:255'";
@@ -499,7 +546,9 @@ PHP;
             }
 
             $validationRules[] = "'{$fName}' => [" . implode(", ", $rules) . "]";
-            $createFields[] = "'{$fName}' => \$datos['{$fName}']";
+            $createFields[] = $fInputType === 'gallery'
+                ? "'{$fName}' => \$datos['{$fName}'] ?? []"
+                : "'{$fName}' => \$datos['{$fName}']";
         }
 
         // Add belongsToMany relations to validation rules as arrays
@@ -518,15 +567,16 @@ PHP;
             $syncRelationsCode .= "            \$record->{$relName}()->sync(\$datos['{$relName}'] ?? []);\n";
         }
 
+        $singularLabel = $entity['singular_label'] ?? $name;
         $template = $this->getControllerTemplate();
         $code = str_replace(
             [
-                '{{modelName}}', '{{tableName}}', '{{pluralVar}}', '{{relationsWith}}',
+                '{{modelName}}', '{{singularLabel}}', '{{tableName}}', '{{pluralVar}}', '{{relationsWith}}',
                 '{{prefetchOptions}}', '{{compactExtra}}', '{{validationRules}}', '{{createFields}}',
                 '{{syncRelations}}', '{{storeUploads}}', '{{updateUploads}}', '{{deleteUploads}}'
             ],
             [
-                $name, $table, $pluralVar, $relationsWith,
+                $name, $singularLabel, $table, $pluralVar, $relationsWith,
                 $prefetchOptions, $compactExtra, $validationRulesStr, $createFieldsStr,
                 $syncRelationsCode, $storeUploadsCode, $updateUploadsCode, $deleteUploadsCode
             ],
@@ -548,6 +598,7 @@ PHP;
         $fields = $entity['fields'];
         $relations = $entity['relations'] ?? [];
         $pluralVar = Str::camel(Str::plural($name));
+        $singularLabel = $entity['singular_label'] ?? $name;
         $pluralLabel = $entity['plural_label'] ?? Str::plural($name);
 
         // Build columns for display in Table
@@ -611,6 +662,14 @@ PHP;
                         $tableRows .= "                <td class=\"px-4 py-3 text-sm text-slate-600 dark:text-slate-300 text-left\">\n";
                         $tableRows .= "                  {{ item.{$relName} ? (item.{$relName}.nombre || item.{$relName}.name || item.{$relName}.titulo || item.{$relName}.title || item.{$relName}.id) : item.{$fName} }}\n";
                         $tableRows .= "                </td>\n";
+                    } else if (($field['input_type'] ?? '') === 'gallery') {
+                        $tableRows .= "                <td class=\"px-4 py-3 text-sm text-left\">\n";
+                        $tableRows .= "                  <div v-if=\"Array.isArray(item.{$fName}) && item.{$fName}.length\" class=\"flex items-center gap-2\">\n";
+                        $tableRows .= "                    <img :src=\"(String(item.{$fName}[0]).startsWith('/') || String(item.{$fName}[0]).startsWith('http')) ? item.{$fName}[0] : '/storage/' + item.{$fName}[0]\" class=\"w-9 h-9 rounded-lg object-cover border border-dark-border bg-dark-base\" />\n";
+                        $tableRows .= "                    <BaseBadge tone=\"neutral\" size=\"xs\">{{ item.{$fName}.length }} {{ item.{$fName}.length === 1 ? 'foto' : 'fotos' }}</BaseBadge>\n";
+                        $tableRows .= "                  </div>\n";
+                        $tableRows .= "                  <span v-else class=\"text-xs text-slate-500\">Sin fotos</span>\n";
+                        $tableRows .= "                </td>\n";
                     } else if (($field['input_type'] ?? '') === 'file') {
                         $tableRows .= "                <td class=\"px-4 py-3 text-sm text-left\">\n";
                         $tableRows .= "                  <a v-if=\"item.{$fName}\" :href=\"'/storage/' + item.{$fName}\" target=\"_blank\" class=\"inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-brand-500/10 text-brand-400 border border-brand-500/20 transition-all hover:bg-brand-500/20\">\n";
@@ -643,6 +702,8 @@ PHP;
                 $fInputType = $field['input_type'] ?? '';
                 if ($fInputType === 'file') {
                     $defaultVal = "null";
+                } elseif ($fInputType === 'gallery') {
+                    $defaultVal = "[]";
                 } elseif ($fType === 'integer' || $fType === 'decimal') {
                     $defaultVal = "0";
                 } elseif ($fType === 'boolean') {
@@ -751,6 +812,20 @@ PHP;
                 $html .= "                    </div>\n";
                 $html .= "                  </div>\n";
                 $html .= "                </div>\n";
+                $html .= "                <JetInputError :message=\"error.{$fName}\" class=\"mt-1\" />\n";
+                $html .= "              </div>\n";
+                return $html;
+            }
+
+            if ($inputType === 'gallery') {
+                $acceptAttr = "";
+                if (!empty($field['accept'])) {
+                    $acceptAttr = " accept=\"" . e($field['accept']) . "\"";
+                }
+                $html = "";
+                $html .= "              <div class=\"block mb-3 text-left col-span-full\">\n";
+                $html .= "                <JetLabel for=\"{$fName}\" value=\"{$fLabel}\" class=\"mb-1\" />\n";
+                $html .= "                <BaseGalleryUpload v-model=\"form.{$fName}\"{$acceptAttr} />\n";
                 $html .= "                <JetInputError :message=\"error.{$fName}\" class=\"mt-1\" />\n";
                 $html .= "              </div>\n";
                 return $html;
@@ -896,7 +971,11 @@ PHP;
         foreach ($fields as $field) {
             $fName = $field['name'];
             if ($fName === 'id') continue;
-            $editMappingArr[] = "  form.{$fName} = item.{$fName};";
+            if (($field['input_type'] ?? '') === 'gallery') {
+                $editMappingArr[] = "  form.{$fName} = Array.isArray(item.{$fName}) ? [...item.{$fName}] : [];";
+            } else {
+                $editMappingArr[] = "  form.{$fName} = item.{$fName};";
+            }
         }
         
         // Map belongsToMany relations for editing
@@ -944,7 +1023,7 @@ PHP;
         $template = $this->getViewTemplate();
         $code = str_replace(
             [
-                '{{modelName}}', '{{tableName}}', '{{pluralVar}}', '{{pluralLabel}}',
+                '{{modelName}}', '{{singularLabel}}', '{{tableName}}', '{{pluralVar}}', '{{pluralLabel}}',
                 '{{optionsProps}}', '{{formFields}}', '{{errorFields}}', '{{camposProps}}',
                 '{{tableCols}}', '{{tableRows}}', '{{modalInputs}}', '{{editMapping}}',
                 '{{resetErrors}}', '{{errorAssignments}}',
@@ -952,7 +1031,7 @@ PHP;
                 '{{showEditAction}}', '{{showDeleteAction}}'
             ],
             [
-                $name, $table, $pluralVar, $pluralLabel,
+                $name, $singularLabel, $table, $pluralVar, $pluralLabel,
                 $optionsPropsStr, $formFieldsStr, $errorFieldsStr, $camposPropsStr,
                 $tableCols, $tableRows, $modalInputsStr, $editMapping,
                 $resetErrors, $errorAssignments,
@@ -1592,7 +1671,7 @@ class {{modelName}}Controller extends Controller
 
             return redirect()
                 ->back()
-                ->with("success", "{{modelName}} creado con éxito")
+                ->with("success", "{{singularLabel}} creado con éxito")
                 ->with("passData", $record);
         } else {
             return redirect()->back()->with("error", "No cuenta con los permisos necesarios para realizar esta acción.");
@@ -1622,7 +1701,7 @@ class {{modelName}}Controller extends Controller
 
             return redirect()
                 ->back()
-                ->with("success", "{{modelName}} actualizado con éxito")
+                ->with("success", "{{singularLabel}} actualizado con éxito")
                 ->with("passData", $record);
         } else {
             return redirect()->back()->with("error", "No cuenta con los permisos necesarios para realizar esta acción.");
@@ -1641,7 +1720,7 @@ class {{modelName}}Controller extends Controller
 
             return redirect()
                 ->back()
-                ->with("success", "{{modelName}} eliminado con éxito");
+                ->with("success", "{{singularLabel}} eliminado con éxito");
         } else {
             return redirect()->back()->with("error", "No cuenta con los permisos necesarios para realizar esta acción.");
         }
@@ -1749,6 +1828,7 @@ import BaseBadge from "@/Components/ui/BaseBadge.vue";
 import BaseInput from "@/Components/ui/BaseInput.vue";
 import BaseSelect from "@/Components/ui/BaseSelect.vue";
 import BaseSwitch from "@/Components/ui/BaseSwitch.vue";
+import BaseGalleryUpload from "@/Components/ui/BaseGalleryUpload.vue";
 import EmptyState from "@/Components/ui/EmptyState.vue";
 import LoadingSpinner from "@/Components/ui/LoadingSpinner.vue";
 import GlowCard from "@/Components/lhuna/GlowCard.vue";
@@ -1965,7 +2045,7 @@ const borraRegistroDo = () => {
               <div class="flex items-center justify-between border-b border-dark-border pb-4 mb-4">
                 <div>
                   <h2 class="text-lg font-bold text-slate-100">
-                    {{ accion === "new" ? "Crear {{modelName}}" : "Editar {{modelName}}" }}
+                    {{ accion === "new" ? "Crear {{singularLabel}}" : "Editar {{singularLabel}}" }}
                   </h2>
                   <p v-if="formDescription" class="text-xs text-slate-400 mt-1">{{ formDescription }}</p>
                 </div>
@@ -2082,7 +2162,7 @@ const borraRegistroDo = () => {
       v-if="layoutType === 'modal'"
       v-model:open="estadoModal"
       :max-width="modalWidth"
-      :title="accion === 'new' ? 'Crear {{modelName}}' : 'Editar {{modelName}}'"
+      :title="accion === 'new' ? 'Crear {{singularLabel}}' : 'Editar {{singularLabel}}'"
       :subtitle="formDescription"
     >
       <form @submit.prevent="accion === 'new' ? nuevoRegistroDo() : editaRegistroDo()">
