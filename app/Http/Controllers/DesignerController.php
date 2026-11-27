@@ -168,27 +168,18 @@ class DesignerController extends Controller
                 Artisan::call('route:clear');
                 Artisan::call('cache:clear');
 
-                // Compile assets automatically
+                // Compile assets automatically with Vite
                 $cwd = base_path();
                 $hasPnpm = @shell_exec("which pnpm") ? true : false;
-                
-                if ($hasPnpm) {
-                    $process = new Process(['pnpm', 'run', 'prod'], $cwd);
-                } else {
-                    $process = new Process(['npm', 'run', 'prod'], $cwd);
-                }
-                
+                $process = $hasPnpm
+                    ? new Process(['pnpm', 'run', 'build'], $cwd)
+                    : new Process(['npm', 'run', 'build'], $cwd);
+
                 $process->setTimeout(300);
                 $process->run();
-                
+
                 if (!$process->isSuccessful()) {
-                    if ($hasPnpm) {
-                        $processDev = new Process(['pnpm', 'run', 'dev'], $cwd);
-                    } else {
-                        $processDev = new Process(['npm', 'run', 'dev'], $cwd);
-                    }
-                    $processDev->setTimeout(300);
-                    $processDev->run();
+                    throw new \RuntimeException('Error al compilar assets con Vite: ' . $process->getErrorOutput());
                 }
 
                 return response()->json(['ok' => true, 'message' => 'Código fuente generado y assets compilados exitosamente.', 'generated' => count($result['generated'])]);

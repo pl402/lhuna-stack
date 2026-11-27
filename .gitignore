@@ -24,3 +24,7 @@ pnpm-debug.log
 /app/Models/Designer/
 /app/Http/Controllers/Designer/
 /resources/js/Pages/Designer/
+
+# Vite
+/public/build/
+/public/hot

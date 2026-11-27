@@ -1,60 +1,244 @@
-@import 'tailwindcss/base';
-@import 'tailwindcss/components';
-@import 'tailwindcss/utilities';
-
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
 @layer base {
   :root {
-    /* LIGHT THEME (default) - raw RGB values */
-    --color-bg-base: 248 250 252;
+    --color-bg-base: 244 246 250;
     --color-bg-surface: 255 255 255;
-    --color-bg-elevated: 241 245 249;
-    --color-border: 0 0 0;
-    
+    --color-bg-elevated: 237 241 248;
+    --color-border: 214 221 232;
+    --color-divider: 51 65 85;
+    --color-overlay-backdrop: 15 23 42;
+    --color-on-brand: 255 255 255;
+    --color-on-success: 2 6 23;
+    --color-on-warning: 2 6 23;
+    --color-on-danger: 255 255 255;
+    --color-on-info: 2 6 23;
+
+    --color-text-50: 2 6 23;
     --color-text-100: 15 23 42;
     --color-text-200: 30 41 59;
-    --color-text-300: 51 65 85;
-    --color-text-400: 71 85 105;
-    --color-text-500: 100 116 139;
+    --color-text-300: 30 41 59;
+    --color-text-400: 51 65 85;
+    --color-text-500: 71 85 105;
+    --color-text-600: 100 116 139;
+    --color-text-700: 148 163 184;
+    --color-text-800: 203 213 225;
+    --color-text-900: 226 232 240;
+    --color-text-950: 241 245 249;
+
+    --color-success: 5 150 105;
+    --color-success-fg: 4 120 87;
+    --color-success-bg: 16 185 129;
+    --color-success-border: 5 150 105;
+
+    --color-warning: 217 119 6;
+    --color-warning-fg: 146 64 14;
+    --color-warning-bg: 245 158 11;
+    --color-warning-border: 217 119 6;
+
+    --color-danger: 225 29 72;
+    --color-danger-fg: 190 18 60;
+    --color-danger-bg: 244 63 94;
+    --color-danger-border: 225 29 72;
+
+    --color-info: 2 132 199;
+    --color-info-fg: 3 105 161;
+    --color-info-bg: 14 165 233;
+    --color-info-border: 2 132 199;
+
+    --z-sidebar: 20;
+    --z-drawer-backdrop: 30;
+    --z-drawer: 40;
+    --z-resize-shield: 45;
+    --z-popover: 50;
+    --z-toast: 55;
+    --z-notification: 60;
+
+    --target-size: 24px;
   }
 
   .dark {
-    /* DARK THEME - raw RGB values */
     --color-bg-base: 2 6 23;
     --color-bg-surface: 15 23 42;
     --color-bg-elevated: 30 41 59;
-    --color-border: 255 255 255;
-    
+    --color-border: 51 65 85;
+    --color-divider: 148 163 184;
+    --color-overlay-backdrop: 2 6 23;
+    --color-on-brand: 255 255 255;
+    --color-on-success: 2 6 23;
+    --color-on-warning: 2 6 23;
+    --color-on-danger: 2 6 23;
+    --color-on-info: 2 6 23;
+
+    --color-text-50: 248 250 252;
     --color-text-100: 248 250 252;
     --color-text-200: 226 232 240;
     --color-text-300: 203 213 225;
     --color-text-400: 148 163 184;
     --color-text-500: 100 116 139;
+    --color-text-600: 71 85 105;
+    --color-text-700: 51 65 85;
+    --color-text-800: 30 41 59;
+    --color-text-900: 15 23 42;
+    --color-text-950: 2 6 23;
+
+    --color-success: 16 185 129;
+    --color-success-fg: 110 231 183;
+    --color-success-bg: 16 185 129;
+    --color-success-border: 16 185 129;
+
+    --color-warning: 245 158 11;
+    --color-warning-fg: 252 211 77;
+    --color-warning-bg: 245 158 11;
+    --color-warning-border: 245 158 11;
+
+    --color-danger: 244 63 94;
+    --color-danger-fg: 253 164 175;
+    --color-danger-bg: 244 63 94;
+    --color-danger-border: 244 63 94;
+
+    --color-info: 14 165 233;
+    --color-info-fg: 125 211 252;
+    --color-info-bg: 14 165 233;
+    --color-info-border: 14 165 233;
   }
 }
 
-/* Custom scrollbar utility */
-.custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgb(var(--color-brand-500-rgb, 99 102 241) / 0.3);
-  border-radius: 9999px;
-}
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgb(var(--color-brand-500-rgb, 99 102 241) / 0.6);
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
 }
 
-/* Backdrop blur for elevated backgrounds in both light and dark themes */
-[class*="bg-dark-elevated"]:not([class*="backdrop-blur"]) {
+.touch-target {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: var(--target-size);
+  min-inline-size: var(--target-size);
+}
+
+.surface-glass {
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
 
 .bg-dark-elevated {
-  background-color: rgb(var(--color-bg-elevated) / 0.75) !important;
+  background-color: rgb(var(--color-bg-elevated) / 0.85);
+}
+
+/* Custom hover-only scrollbar & edge-fade masks */
+*::-webkit-scrollbar,
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner,
+.custom-scrollbar::-webkit-scrollbar-track,
+.custom-scrollbar::-webkit-scrollbar-corner {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb,
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 9999px;
+}
+*:hover::-webkit-scrollbar-thumb,
+.custom-scrollbar:hover::-webkit-scrollbar-thumb {
+  background: rgb(var(--color-brand-500-rgb, 99 102 241) / 0.3);
+}
+*::-webkit-scrollbar-thumb:hover,
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--color-brand-500-rgb, 99 102 241) / 0.6);
+}
+
+.custom-scrollbar[data-scroll-top="true"][data-scroll-bottom="true"] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
+}
+.custom-scrollbar[data-scroll-top="true"]:not([data-scroll-bottom="true"]) {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 100%);
+}
+.custom-scrollbar[data-scroll-bottom="true"]:not([data-scroll-top="true"]) {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 18px), transparent 100%);
+}
+
+/* Transitions */
+.popover-up-enter-active {
+  transition:
+    opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transform-origin: bottom center;
+}
+.popover-up-leave-active {
+  transition:
+    opacity 0.14s ease-in,
+    transform 0.14s ease-in;
+  transform-origin: bottom center;
+}
+.popover-up-enter-from,
+.popover-up-leave-to {
+  opacity: 0;
+  transform: translateY(8px) scale(0.97);
+}
+
+.drawer-drop-enter-active {
+  transition:
+    opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.drawer-drop-leave-active {
+  transition:
+    opacity 0.14s ease-in,
+    transform 0.14s ease-in;
+}
+.drawer-drop-enter-from,
+.drawer-drop-leave-to {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.99);
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.22s ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+.toast-slide-enter-active {
+  transition:
+    opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.toast-slide-leave-active {
+  transition:
+    opacity 0.16s ease-in,
+    transform 0.16s ease-in;
+}
+.toast-slide-enter-from,
+.toast-slide-leave-to {
+  opacity: 0;
+  transform: translateX(16px) scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popover-up-enter-active,
+  .popover-up-leave-active,
+  .drawer-drop-enter-active,
+  .drawer-drop-leave-active,
+  .fade-enter-active,
+  .fade-leave-active,
+  .toast-slide-enter-active,
+  .toast-slide-leave-active {
+    transition-property: opacity;
+    transition-duration: 0.1s;
+    transform: none !important;
+  }
 }

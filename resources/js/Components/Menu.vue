@@ -1,98 +1,135 @@
-<template>
-    <div class="text-right">
-        <Menu as="div" class="relative inline-block text-left">
-            <div>
-                <MenuButton class="
-                    inline-flex
-                    items-center
-                    px-2
-                    py-1
-                    bg-brand-500
-                    border border-transparent
-                    rounded-md
-                    font-semibold
-                    text-xs text-white
-                    uppercase
-                    tracking-widest
-                    hover:bg-brand-400
-                    active:bg-brand-600
-                    focus:outline-none focus:border-brand-500 focus:ring focus:ring-brand-500
-                    disabled:opacity-25
-                    shadow-sm shadow-black/20
-                    hover:shadow-md shadow-black/30
-                    focus:shadow-lg shadow-black/40
-                    active:ring-2 active:ring-brand-500
-                    transition">
-                    Options
-                    <ChevronUpIcon class="ml-2 -mr-1 h-5 w-5 text-slate-200 hover:text-slate-100" aria-hidden="true" />
-                </MenuButton>
-            </div>
-
-            <transition enter-active-class="transition duration-100 ease-out"
-                enter-from-class="transform scale-95 opacity-0" enter-to-class="transform scale-100 opacity-100"
-                leave-active-class="transition duration-75 ease-in" leave-from-class="transform scale-100 opacity-100"
-                leave-to-class="transform scale-95 opacity-0">
-                <MenuItems
-                    class="-top-2 transform -translate-y-full absolute left-0 w-fit origin-top-right bg-dark-surface divide-y divide-gray-100 rounded-md shadow-lg shadow-black/40 ring-1 ring-black ring-opacity-5 focus:outline-none">
-                    <div class="px-1 py-1">
-                        <MenuItem v-slot="{ active }">
-                        <button :class="[
-                            active ? 'bg-dark-elevated/300 text-white' : 'text-slate-100',
-                            'group flex w-full items-center rounded-md px-2 py-2 text-sm',
-                        ]">
-                            <EditIcon :active="active" class="mr-2 h-5 w-5 text-slate-400" aria-hidden="true" />
-                            Edit
-                        </button>
-                        </MenuItem>
-                        <MenuItem v-slot="{ active }">
-                        <button :class="[
-                            active ? 'bg-dark-elevated/300 text-white' : 'text-slate-100',
-                            'group flex w-full items-center rounded-md px-2 py-2 text-sm',
-                        ]">
-                            <DuplicateIcon :active="active" class="mr-2 h-5 w-5 text-slate-400" aria-hidden="true" />
-                            Duplicate
-                        </button>
-                        </MenuItem>
-                    </div>
-                    <div class="px-1 py-1">
-                        <MenuItem v-slot="{ active }">
-                        <button :class="[
-                            active ? 'bg-dark-elevated/300 text-white' : 'text-slate-100',
-                            'group flex w-full items-center rounded-md px-2 py-2 text-sm',
-                        ]">
-                            <ArchiveIcon :active="active" class="mr-2 h-5 w-5 text-slate-400" aria-hidden="true" />
-                            Archive
-                        </button>
-                        </MenuItem>
-                        <MenuItem v-slot="{ active }">
-                        <button :class="[
-                            active ? 'bg-dark-elevated/300 text-white' : 'text-slate-100',
-                            'group flex w-full items-center rounded-md px-2 py-2 text-sm',
-                        ]">
-                            <MoveIcon :active="active" class="mr-2 h-5 w-5 text-slate-400" aria-hidden="true" />
-                            Move
-                        </button>
-                        </MenuItem>
-                    </div>
-
-                    <div class="px-1 py-1">
-                        <MenuItem v-slot="{ active }">
-                        <button :class="[
-                            active ? 'bg-dark-elevated/300 text-white' : 'text-slate-100',
-                            'group flex w-full items-center rounded-md px-2 py-2 text-sm',
-                        ]">
-                            <DeleteIcon :active="active" class="mr-2 h-5 w-5 text-slate-400" aria-hidden="true" />
-                            Delete
-                        </button>
-                        </MenuItem>
-                    </div>
-                </MenuItems>
-            </transition>
-        </Menu>
-    </div>
-</template>
-
 <script setup>
-import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/vue'
-import { ChevronUpIcon } from '@heroicons/vue/solid'
+import { ref } from 'vue'
+import { ChevronDown } from '@lucide/vue'
+import BaseButton from '@/Components/ui/BaseButton.vue'
+import BasePopover from '@/Components/ui/BasePopover.vue'
+
+const props = defineProps({
+  label: {
+    type: String,
+    default: 'Opciones'
+  },
+  items: {
+    type: Array,
+    default: () => []
+  },
+  variant: {
+    type: String,
+    default: 'secondary'
+  },
+  size: {
+    type: String,
+    default: 'sm'
+  },
+  placement: {
+    type: String,
+    default: 'bottom',
+    validator: (v) => ['top', 'bottom'].includes(v)
+  },
+  disabled: {
+    type: Boolean,
+    default: false
+  }
+})
+
+const emit = defineEmits(['select'])
+
+const triggerRef = ref(null)
+const isOpen = ref(false)
+const anchor = ref({ left: 12, top: 56 })
+
+function updateAnchor() {
+  const el = triggerRef.value
+  if (!el || typeof window === 'undefined') return
+  const rect = el.getBoundingClientRect()
+  const left = Math.max(8, Math.min(rect.left, window.innerWidth - 224))
+  if (props.placement === 'top') {
+    anchor.value = {
+      left,
+      bottom: Math.max(8, window.innerHeight - rect.top + 6)
+    }
+  } else {
+    anchor.value = {
+      left,
+      top: Math.max(8, rect.bottom + 6)
+    }
+  }
+}
+
+function toggleMenu() {
+  if (props.disabled) return
+  if (!isOpen.value) {
+    updateAnchor()
+    isOpen.value = true
+  } else {
+    isOpen.value = false
+  }
+}
+
+function handleItemClick(item, close) {
+  if (item?.disabled) return
+  if (typeof item?.onClick === 'function') {
+    item.onClick(item)
+  }
+  emit('select', item)
+  close()
+}
 </script>
+
+<template>
+  <div ref="triggerRef" class="inline-block text-left">
+    <BaseButton
+      data-menu-trigger="true"
+      :variant="variant"
+      :size="size"
+      :disabled="disabled"
+      aria-haspopup="menu"
+      :aria-expanded="isOpen"
+      @click="toggleMenu"
+    >
+      <span>{{ label }}</span>
+      <ChevronDown
+        class="w-3.5 h-3.5 transition-transform duration-150"
+        :class="isOpen ? 'rotate-180' : ''"
+        aria-hidden="true"
+      />
+    </BaseButton>
+
+    <BasePopover
+      v-model:open="isOpen"
+      :anchor="anchor"
+      :placement="placement"
+      role="menu"
+      :aria-label="label"
+      ignore-selector="[data-menu-trigger='true']"
+      panel-class="w-52 rounded-xl border border-dark-border bg-dark-elevated p-1 shadow-xl"
+    >
+      <template #default="{ close }">
+        <slot :close="close">
+          <button
+            v-for="(item, index) in items"
+            :key="item.value ?? item.label ?? index"
+            type="button"
+            role="menuitem"
+            :disabled="item.disabled"
+            class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-left transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+            :class="
+              item.danger
+                ? 'text-danger-fg hover:bg-danger-bg/15 focus-visible:bg-danger-bg/15'
+                : 'text-slate-200 hover:bg-dark-surface hover:text-slate-100 focus-visible:bg-dark-surface'
+            "
+            @click="handleItemClick(item, close)"
+          >
+            <component
+              :is="item.icon"
+              v-if="item.icon"
+              class="w-4 h-4 shrink-0 opacity-85"
+              aria-hidden="true"
+            />
+            <span class="truncate">{{ item.label }}</span>
+          </button>
+        </slot>
+      </template>
+    </BasePopover>
+  </div>
+</template>

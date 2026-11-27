@@ -7,12 +7,12 @@ import GlowCard from "@/Components/GlowCard.vue";
 import JetButton from "@/Jetstream/Button.vue";
 import JetSecondaryButton from "@/Jetstream/SecondaryButton.vue";
 import JetDangerButton from "@/Jetstream/DangerButton.vue";
-import JetConfirmationModal from "@/Jetstream/ConfirmationModal";
+import JetConfirmationModal from "@/Jetstream/ConfirmationModal.vue";
 import JetInput from "@/Jetstream/Input.vue";
 import JetLabel from "@/Jetstream/Label.vue";
 import JetInputError from "@/Jetstream/InputError.vue";
 import Select from "@/Components/Select.vue";
-import { notify } from "notiwind";
+import { notify } from "@/composables/useToast";
 import axios from "axios";
 
 const props = defineProps({

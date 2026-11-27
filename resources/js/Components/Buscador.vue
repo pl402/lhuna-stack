@@ -6,7 +6,7 @@ import JetLabel from "@/Jetstream/Label.vue";
 import JetButton from "@/Jetstream/Button.vue";
 import JetSecondaryButton from "@/Jetstream/SecondaryButton.vue";
 import Select from "@/Components/Select.vue";
-import { notify } from "notiwind";
+import { notify } from "@/composables/useToast";
 import NumberInput from "@/Components/NumberInput.vue";
 
 const props = defineProps({

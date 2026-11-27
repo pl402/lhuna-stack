@@ -1,0 +1,78 @@
+{
+  "preview_port": 8000,
+  "services": [
+    {
+      "name": "laravel",
+      "command": "php artisan serve --host=127.0.0.1 --port=8000",
+      "port": 8000
+    },
+    {
+      "name": "vite",
+      "command": "pnpm dev --host 127.0.0.1 --port 5173",
+      "port": 5173
+    }
+  ],
+  "actions": [
+    {
+      "id": "lhuna-check",
+      "label": "Quality Check (lhuna:check)",
+      "description": "Audita esquema entities.json, rutas, manifiesto y reglas UI de DESIGN.md",
+      "category": "test",
+      "icon": "shield",
+      "color": "emerald",
+      "command": "php artisan lhuna:check --strict-ui --json",
+      "confirm": false
+    },
+    {
+      "id": "lhuna-inspect",
+      "label": "Inspeccionar stack",
+      "description": "Muestra entidades, reportes, migraciones pendientes y componentes core",
+      "category": "tool",
+      "icon": "layers",
+      "color": "sky",
+      "command": "php artisan lhuna:inspect --json",
+      "confirm": false
+    },
+    {
+      "id": "lhuna-generate",
+      "label": "Regenerar entidades y tests",
+      "description": "Ejecuta CodeGeneratorService desde entities.json y genera pruebas Feature",
+      "category": "build",
+      "icon": "hammer",
+      "color": "violet",
+      "command": "php artisan lhuna:generate --migrate --json",
+      "confirm": true
+    },
+    {
+      "id": "build-assets",
+      "label": "Compilar Vite (build)",
+      "description": "Compila los assets frontend para producción",
+      "category": "build",
+      "icon": "package",
+      "color": "cyan",
+      "command": "pnpm build",
+      "confirm": false
+    },
+    {
+      "id": "run-tests",
+      "label": "Correr tests (PHPUnit)",
+      "description": "Ejecuta toda la suite de pruebas unitarias, Feature y generadas",
+      "category": "test",
+      "icon": "check",
+      "color": "brand",
+      "command": "php artisan test",
+      "confirm": false
+    },
+    {
+      "id": "designer-demo",
+      "label": "Cargar esquema demo",
+      "description": "Reinicia y carga las entidades y reportes de demostración",
+      "category": "db",
+      "icon": "database",
+      "color": "amber",
+      "command": "php artisan designer:demo",
+      "confirm": true,
+      "dangerous": true
+    }
+  ]
+}

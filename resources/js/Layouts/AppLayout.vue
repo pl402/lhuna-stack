@@ -10,9 +10,9 @@ import JetNavLink from "@/Jetstream/NavLink.vue";
 import JetResponsiveNavLink from "@/Jetstream/ResponsiveNavLink.vue";
 import ActionMessage from "@/Jetstream/ActionMessage.vue";
 import Toast from "@/Components/Toast.vue";
-import { notify } from "notiwind";
+import { notify } from "@/composables/useToast";
 import GridBackground from "@/Components/GridBackground.vue";
-import { VOffline } from "v-offline";
+import { useTheme } from "@/themes/lhunaTheme.js";
 
 defineProps({
     title: String,
@@ -22,7 +22,20 @@ defineProps({
     }
 });
 
-const online = ref(false);
+const online = ref(typeof navigator !== 'undefined' ? navigator.onLine : true);
+const updateOnlineStatus = () => {
+    online.value = typeof navigator !== 'undefined' ? navigator.onLine : true;
+};
+
+onMounted(() => {
+    window.addEventListener('online', updateOnlineStatus);
+    window.addEventListener('offline', updateOnlineStatus);
+});
+
+onUnmounted(() => {
+    window.removeEventListener('online', updateOnlineStatus);
+    window.removeEventListener('offline', updateOnlineStatus);
+});
 
 const showDropNav = ref(
     localStorage.showDropNav ? localStorage.showDropNav === "true" : true
@@ -190,17 +203,10 @@ const menu = computed(() => {
     return items;
 });
 
-const isDark = ref(localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches));
-
+const { themeState, toggleDark } = useTheme();
+const isDark = computed(() => themeState.dark);
 const toggleTheme = () => {
-    isDark.value = !isDark.value;
-    if (isDark.value) {
-        document.documentElement.classList.add('dark');
-        localStorage.theme = 'dark';
-    } else {
-        document.documentElement.classList.remove('dark');
-        localStorage.theme = 'light';
-    }
+    toggleDark();
 };
 </script>
 <style>

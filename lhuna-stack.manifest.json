@@ -1,0 +1,308 @@
+{
+    "schema_version": 1,
+    "stack_version": "3.0.0",
+    "design_system": "lhuna-DESIGN.md",
+    "core_paths": [
+        "resources/js/themes/**",
+        "resources/js/utils/**",
+        "resources/js/composables/**",
+        "resources/js/directives/**",
+        "resources/js/Components/ui/**",
+        "resources/js/Components/lhuna/**",
+        "app/Services/CodeGeneratorService.php",
+        "app/Services/LhunaManifestService.php",
+        "app/Http/Controllers/DesignerController.php",
+        "app/Http/Controllers/ReportController.php",
+        "app/Console/Commands/Lhuna/**"
+    ],
+    "core_files": [
+        {
+            "path": "app/Services/CodeGeneratorService.php",
+            "sha256": "02e006852e2b2604d34e4aa8d8339f6ed4063036955667331d7a7e81a9ad6c2b"
+        },
+        {
+            "path": "app/Services/LhunaManifestService.php",
+            "sha256": "3d3a0471a008407c06b46ece835b80f140d168c9fa621a17ca0bfad6ab3d2465"
+        },
+        {
+            "path": "app/Http/Controllers/DesignerController.php",
+            "sha256": "f0e7755df5adc738e759e155eaea4f84f5353c02f7eaba829c6d749de30a7313"
+        },
+        {
+            "path": "app/Http/Controllers/ReportController.php",
+            "sha256": "9e1a56b1d1c9242f547466f9b036d4a4b9576fc14ad3c39f94667ff958e66842"
+        },
+        {
+            "path": "app/Console/Commands/Lhuna/LhunaInspectCommand.php",
+            "sha256": "dcc6e3897c0507992cc1477b7488c8dfda31fcb6202972bc385689767ab4b2aa"
+        },
+        {
+            "path": "app/Console/Commands/Lhuna/LhunaEntityUpsertCommand.php",
+            "sha256": "8e9d512ff26225d93d2203d598411d50a1b2ec7e4dce257bbad9c477d07cbae5"
+        },
+        {
+            "path": "app/Console/Commands/Lhuna/LhunaEntityRemoveCommand.php",
+            "sha256": "6aff2ef1d5740f38cf958b6c4a03b80005c6f3034223a2151fdfe92ee79790fc"
+        },
+        {
+            "path": "app/Console/Commands/Lhuna/LhunaGenerateCommand.php",
+            "sha256": "680f1c6cfec32e7221b61cc2f804ad80532bdd170ff33bf47f791b89f2af99a1"
+        },
+        {
+            "path": "app/Console/Commands/Lhuna/LhunaReportListCommand.php",
+            "sha256": "03a3d4fa6418a4f3b46d39299fe576487dc457999dc08962f4b8c1389524bd84"
+        },
+        {
+            "path": "app/Console/Commands/Lhuna/LhunaReportUpsertCommand.php",
+            "sha256": "ae6b2156967a4d48be585b9b9ca4c3bea69c753cc6be14873315240b8d43ad26"
+        },
+        {
+            "path": "app/Console/Commands/Lhuna/LhunaCheckCommand.php",
+            "sha256": "5b3649ad7508f625df0f6124116a4dfcbc27832374cbcce0c43566add71fbcac"
+        },
+        {
+            "path": "resources/js/themes/lhunaTheme.js",
+            "sha256": "08764de5bf53081ec745ee528b8bd7efab489847a5fa5884c3f07758b98edaf1"
+        },
+        {
+            "path": "resources/js/utils/color.js",
+            "sha256": "db8643f91479418f0b218444c1b7fb14fbdb5708a4698f13dae5bce6ff93872a"
+        },
+        {
+            "path": "resources/js/utils/topLayerDialog.js",
+            "sha256": "140fb51283295bb05e2e17b2d44c9ae54c8f4efcfde3c19013b1f5c6d645f855"
+        },
+        {
+            "path": "resources/js/composables/useTopLayerDialog.js",
+            "sha256": "88ec2ff73ed55319fcf9a543cf6eed50b6909805d4d3b0e987ecea0c0b7869f9"
+        },
+        {
+            "path": "resources/js/composables/useToast.js",
+            "sha256": "02a14a14b6831b442e44ca47c29229c947ef0ac9ce22200055a4d605969c1e42"
+        },
+        {
+            "path": "resources/js/directives/vScrollShadow.js",
+            "sha256": "bcffb9cfc946f1fe5d342a481d6b466c6b79caaf6b4a3a1dee4abde063535492"
+        }
+    ],
+    "components": [
+        {
+            "id": "ui/base-button",
+            "name": "BaseButton",
+            "category": "ui",
+            "version": "1.0.0",
+            "description": "Botón accesible con variantes primary, secondary, ghost, danger y success, estado loading y soporte .touch-target",
+            "files": [
+                {
+                    "path": "resources/js/Components/ui/BaseButton.vue",
+                    "sha256": "c58fea5142fcf35e38a4b8396512fe0ee01269f0b4a3b6575469f3922fac4695"
+                }
+            ],
+            "npm_deps": [],
+            "composer_deps": [],
+            "props_summary": "variant, solid, size, type, loading, disabled, iconOnly, block"
+        },
+        {
+            "id": "ui/base-input",
+            "name": "BaseInput",
+            "category": "ui",
+            "version": "1.0.0",
+            "description": "Control de texto o textarea con tokens de superficie, foco brand-500 y soporte monospace",
+            "files": [
+                {
+                    "path": "resources/js/Components/ui/BaseInput.vue",
+                    "sha256": "2db1caac2b1d14887ffe8e92ec986185ed8cfa30c310f685f240dc0e6234de96"
+                }
+            ],
+            "npm_deps": [],
+            "composer_deps": [],
+            "props_summary": "modelValue, type, size, surface, mono, multiline, disabled, block"
+        },
+        {
+            "id": "ui/base-select",
+            "name": "BaseSelect",
+            "category": "ui",
+            "version": "1.0.0",
+            "description": "Selector nativo estilizado con variables semánticas y estados de foco",
+            "files": [
+                {
+                    "path": "resources/js/Components/ui/BaseSelect.vue",
+                    "sha256": "89a5a14bd370d1264fb2385df2fa20bf7e586032004704f86fbec3bd0c31c5db"
+                }
+            ],
+            "npm_deps": [],
+            "composer_deps": [],
+            "props_summary": "modelValue, size, surface, disabled, block"
+        },
+        {
+            "id": "ui/base-switch",
+            "name": "BaseSwitch",
+            "category": "ui",
+            "version": "1.0.0",
+            "description": "Interruptor booleano accesible role=switch sincronizado con brand-500",
+            "files": [
+                {
+                    "path": "resources/js/Components/ui/BaseSwitch.vue",
+                    "sha256": "be4b6828ce38f5a41b71e2ba73f8caab6fdc61825131ebfaa41b4bbc45891456"
+                }
+            ],
+            "npm_deps": [],
+            "composer_deps": [],
+            "props_summary": "modelValue, disabled, ariaLabel"
+        },
+        {
+            "id": "ui/base-badge",
+            "name": "BaseBadge",
+            "category": "ui",
+            "version": "1.0.0",
+            "description": "Insignia de estado con tonos neutral, brand, success, warning, danger e info y punto indicador opcional",
+            "files": [
+                {
+                    "path": "resources/js/Components/ui/BaseBadge.vue",
+                    "sha256": "f06e0c69d497cba7973d342e9c24d2d3a594b18940352e6495a2f520861f1a96"
+                }
+            ],
+            "npm_deps": [],
+            "composer_deps": [],
+            "props_summary": "tone, size, mono, pill, dot, pulse"
+        },
+        {
+            "id": "ui/base-dialog",
+            "name": "BaseDialog",
+            "category": "ui",
+            "version": "1.0.0",
+            "description": "Diálogo modal sobre #top-layer usando <dialog> nativo, transiciones compositor-only y Escape/backdrop",
+            "files": [
+                {
+                    "path": "resources/js/Components/ui/BaseDialog.vue",
+                    "sha256": "00f24d230868f447ae491197561979fd6092343485d5a8735bbf46a317d2a748"
+                }
+            ],
+            "npm_deps": [
+                "@lucide/vue"
+            ],
+            "composer_deps": [],
+            "props_summary": "open, title, subtitle, showClose, preventClose, variant, maxWidth, panelClass"
+        },
+        {
+            "id": "ui/base-popover",
+            "name": "BasePopover",
+            "category": "ui",
+            "version": "1.0.0",
+            "description": "Menú o diálogo flotante con teletransporte a body, navegación por teclado y restauración de foco",
+            "files": [
+                {
+                    "path": "resources/js/Components/ui/BasePopover.vue",
+                    "sha256": "890fe4af08667cf3e058d1348e9de187ad56ae788020b8e016b7418e205b429a"
+                }
+            ],
+            "npm_deps": [],
+            "composer_deps": [],
+            "props_summary": "open, anchor, placement, role, ariaLabel, ignoreSelector, panelClass"
+        },
+        {
+            "id": "ui/segmented-tabs",
+            "name": "SegmentedTabs",
+            "category": "ui",
+            "version": "1.0.0",
+            "description": "Selector segmentado role=tablist con iconos, badges y soporte responsive",
+            "files": [
+                {
+                    "path": "resources/js/Components/ui/SegmentedTabs.vue",
+                    "sha256": "ba8368015ef555dff2fac7ec05e3a73a5c272df5c6216d0a96bad1ef590e1680"
+                }
+            ],
+            "npm_deps": [],
+            "composer_deps": [],
+            "props_summary": "modelValue, items, size, surface, ariaLabel, responsiveLabels"
+        },
+        {
+            "id": "ui/empty-state",
+            "name": "EmptyState",
+            "category": "ui",
+            "version": "1.0.0",
+            "description": "Estado vacío consistente con icono, título, descripción y slot de acción",
+            "files": [
+                {
+                    "path": "resources/js/Components/ui/EmptyState.vue",
+                    "sha256": "a6dad4b883a0471fae93516b0edec84905418273d02d7a0d2598ee504b95d6df"
+                }
+            ],
+            "npm_deps": [],
+            "composer_deps": [],
+            "props_summary": "icon, title, description, variant"
+        },
+        {
+            "id": "ui/loading-spinner",
+            "name": "LoadingSpinner",
+            "category": "ui",
+            "version": "1.0.0",
+            "description": "Indicador de carga animado con Lucide Loader2 y soporte aria-live",
+            "files": [
+                {
+                    "path": "resources/js/Components/ui/LoadingSpinner.vue",
+                    "sha256": "0410014b9c08a1153b9bec9d6cb9233f8314d6499b1be51efcb4fc5bd571328a"
+                }
+            ],
+            "npm_deps": [
+                "@lucide/vue"
+            ],
+            "composer_deps": [],
+            "props_summary": "size, tone, label"
+        },
+        {
+            "id": "lhuna/toast-stack",
+            "name": "ToastStack",
+            "category": "lhuna",
+            "version": "1.0.0",
+            "description": "Pila de notificaciones toast con tokens semánticos DESIGN.md integrada con useToast",
+            "files": [
+                {
+                    "path": "resources/js/Components/lhuna/ToastStack.vue",
+                    "sha256": "233152b2702396447f1c1381bdb5019acdd70b65771291dbdbf374b5cce7d330"
+                }
+            ],
+            "npm_deps": [
+                "@lucide/vue"
+            ],
+            "composer_deps": [],
+            "props_summary": "(sin props; lee estado reactivo de useToast)"
+        },
+        {
+            "id": "lhuna/lhuna-icon",
+            "name": "LhunaIcon",
+            "category": "lhuna",
+            "version": "1.0.0",
+            "description": "Adaptador unificado de iconos hacia @lucide/vue compatible con nombres estándar y legacy",
+            "files": [
+                {
+                    "path": "resources/js/Components/lhuna/LhunaIcon.vue",
+                    "sha256": "f4816834312092801d576ddeee2f21e59c09182e16a1ee504ecb81212dc86006"
+                }
+            ],
+            "npm_deps": [
+                "@lucide/vue"
+            ],
+            "composer_deps": [],
+            "props_summary": "icon, spin"
+        },
+        {
+            "id": "lhuna/glow-card",
+            "name": "GlowCard",
+            "category": "lhuna",
+            "version": "1.0.0",
+            "description": "Contenedor superficial con resplandor reactivo al cursor alineado a lhunaTheme",
+            "files": [
+                {
+                    "path": "resources/js/Components/lhuna/GlowCard.vue",
+                    "sha256": "da323dd950020480ecd7908bf797ac266ca6109adabf1b38f430306a1d4af31c"
+                }
+            ],
+            "npm_deps": [
+                "@inertiajs/vue3"
+            ],
+            "composer_deps": [],
+            "props_summary": "orbSize, orbBlur, orbOpacity, tag, rounded, shadow"
+        }
+    ]
+}

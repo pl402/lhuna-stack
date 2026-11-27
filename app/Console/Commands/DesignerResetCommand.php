@@ -56,6 +56,14 @@ class DesignerResetCommand extends Command
             $this->line('- Archivo de rutas de diseñador eliminado.');
         }
 
+        // 5b. Eliminar pruebas Feature generadas
+        $generatedTestsPath = base_path('tests/Feature/Generated');
+        if (File::isDirectory($generatedTestsPath)) {
+            File::cleanDirectory($generatedTestsPath);
+            File::put("{$generatedTestsPath}/.gitkeep", "");
+            $this->line('- Pruebas Feature generadas eliminadas.');
+        }
+
         // 6. Eliminar metadatos / esquemas
         $metadataPath = database_path('metadata/entities.json');
         if (File::exists($metadataPath)) {
@@ -78,7 +86,7 @@ class DesignerResetCommand extends Command
             if (File::exists($path)) {
                 $content = File::get($path);
                 if (str_contains($content, $startComment) && str_contains($content, $endComment)) {
-                    $pattern = '/' . preg_quote($startComment, '/') . '.*?' . preg_quote($endComment, '/') . '/s';
+                    $pattern = '/[ \t]*' . preg_quote($startComment, '/') . '.*?' . preg_quote($endComment, '/') . '/s';
                     $newContent = preg_replace($pattern, $newBlock, $content);
                     File::put($path, $newContent);
                     $this->line("- Relaciones limpiadas en el modelo {$name}.");

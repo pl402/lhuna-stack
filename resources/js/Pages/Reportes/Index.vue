@@ -7,11 +7,11 @@ import Tabla from "@/Components/Tabla.vue";
 import JetButton from "@/Jetstream/Button.vue";
 import JetSecondaryButton from "@/Jetstream/SecondaryButton.vue";
 import JetDangerButton from "@/Jetstream/DangerButton.vue";
-import JetDialogModal from "@/Jetstream/DialogModal";
-import JetConfirmationModal from "@/Jetstream/ConfirmationModal";
+import JetDialogModal from "@/Jetstream/DialogModal.vue";
+import JetConfirmationModal from "@/Jetstream/ConfirmationModal.vue";
 import Buscador from "@/Components/Buscador.vue";
 import Ordena from "@/Components/Ordena.vue";
-import { notify } from "notiwind";
+import { notify } from "@/composables/useToast";
 import axios from "axios";
 
 const props = defineProps({

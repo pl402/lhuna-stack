@@ -5,7 +5,7 @@ import { useForm, router } from "@inertiajs/vue3";
 import axios from "axios";
 import { VueFlow, Handle, useVueFlow } from "@vue-flow/core";
 import { Controls } from "@vue-flow/controls";
-import { notify } from "notiwind";
+import { notify } from "@/composables/useToast";
 import GlowCard from "@/Components/GlowCard.vue";
 import JetDialogModal from "@/Jetstream/DialogModal.vue";
 import JetInput from "@/Jetstream/Input.vue";

@@ -17,7 +17,7 @@ class DynamicReportExport implements FromCollection, WithHeadings
         $this->headings = $headings;
     }
 
-    public function collection()
+    public function collection(): Collection
     {
         return $this->data;
     }

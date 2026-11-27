@@ -17,7 +17,7 @@ class CodeGeneratorService
         'User', 'Configuracion', 'Role', 'Permission'
     ];
 
-    public function generateAll(array $entities, array $oldEntities)
+    public function generateAll(array $entities, array $oldEntities, bool $generateTests = true)
     {
         // 1. Ensure directory exists
         File::ensureDirectoryExists(database_path('metadata'));
@@ -82,20 +82,28 @@ PHP;
                 $code = str_replace('{{tableName}}', $table, $template);
                 File::put($path, $code);
 
-                // Delete files
-                $modelPath = app_path("Models/{$name}.php");
-                if (File::exists($modelPath)) {
-                    File::delete($modelPath);
+                // Delete generated files (Designer paths first, with legacy root fallback)
+                foreach ([app_path("Models/Designer/{$name}.php"), app_path("Models/{$name}.php")] as $modelPath) {
+                    if (File::exists($modelPath)) {
+                        File::delete($modelPath);
+                    }
                 }
 
-                $controllerPath = app_path("Http/Controllers/{$name}Controller.php");
-                if (File::exists($controllerPath)) {
-                    File::delete($controllerPath);
+                foreach ([app_path("Http/Controllers/Designer/{$name}Controller.php"), app_path("Http/Controllers/{$name}Controller.php")] as $controllerPath) {
+                    if (File::exists($controllerPath)) {
+                        File::delete($controllerPath);
+                    }
                 }
 
-                $viewPath = resource_path("js/Pages/{$name}.vue");
-                if (File::exists($viewPath)) {
-                    File::delete($viewPath);
+                foreach ([resource_path("js/Pages/Designer/{$name}.vue"), resource_path("js/Pages/{$name}.vue")] as $viewPath) {
+                    if (File::exists($viewPath)) {
+                        File::delete($viewPath);
+                    }
+                }
+
+                $testPath = base_path("tests/Feature/Generated/{$name}Test.php");
+                if (File::exists($testPath)) {
+                    File::delete($testPath);
                 }
 
                 // Delete Spatie permissions
@@ -133,13 +141,20 @@ PHP;
             $oldEntity = $oldEntitiesByName[$name] ?? null;
             $migrationPaths = $this->generateMigrations($entity, $oldEntity, $migrationCounter);
 
+            // D2. Generate Feature Test
+            $testPath = null;
+            if ($generateTests) {
+                $testPath = $this->generateFeatureTest($entity);
+            }
+
             $generated[] = [
                 'entity' => $name,
                 'table' => $table,
                 'model' => $modelPath,
                 'controller' => $controllerPath,
                 'view' => $viewPath,
-                'migrations' => $migrationPaths
+                'migrations' => $migrationPaths,
+                'test' => $testPath,
             ];
         }
 
@@ -222,11 +237,22 @@ PHP;
         // Build relation methods (Direct and Inverse)
         $relationMethods = $this->generateRelationMethodsForEntity($entity, $entities);
 
+        // Casts desde metadata de campo (campo "cast": decimal:2, boolean, array...). Preserva precisión contable.
+        $casts = [];
+        foreach ($fields as $field) {
+            if ($field['name'] !== 'id' && ! empty($field['cast'])) {
+                $casts[] = "'{$field['name']}' => '{$field['cast']}'";
+            }
+        }
+        $castsBlock = count($casts) > 0
+            ? "protected \$casts = [\n        " . implode(",\n        ", $casts) . "\n    ];\n\n    "
+            : '';
+
         $templatePath = app_path('Services/Templates/Model.txt');
         $template = File::exists($templatePath) ? File::get($templatePath) : $this->getModelTemplate();
         $code = str_replace(
-            ['{{modelName}}', '{{tableName}}', '{{fillableFields}}', '{{relationMethods}}', '{{searchChain}}'],
-            [$name, $table, $fillableStr, $relationMethods, $searchChain],
+            ['{{modelName}}', '{{tableName}}', '{{fillableFields}}', '{{castsBlock}}', '{{relationMethods}}', '{{searchChain}}'],
+            [$name, $table, $fillableStr, $castsBlock, $relationMethods, $searchChain],
             $template
         );
 
@@ -234,6 +260,129 @@ PHP;
         File::ensureDirectoryExists($dir);
         $path = "{$dir}/{$name}.php";
         File::put($path, $code);
+
+        return $path;
+    }
+
+    protected function generateFeatureTest(array $entity): string
+    {
+        $name = $entity['name'];
+        $table = $entity['table'] ?? Str::snake(Str::plural($name));
+        $pluralVar = Str::camel(Str::plural($name));
+        $fields = $entity['fields'] ?? [];
+
+        $hasBlockingRequiredField = false;
+        $payloadLines = [];
+
+        foreach ($fields as $field) {
+            $fName = $field['name'] ?? '';
+            $fType = $field['type'] ?? 'string';
+            $fInput = $field['input_type'] ?? '';
+            if ($fName === '' || $fName === 'id' || $fType === 'id') {
+                continue;
+            }
+
+            $isRequired = (bool) ($field['required'] ?? false);
+            $isFileOrFk = ($fType === 'foreignId' || $fInput === 'file');
+
+            if ($isRequired && $isFileOrFk) {
+                $hasBlockingRequiredField = true;
+                break;
+            }
+
+            if ($isFileOrFk) {
+                $payloadLines[] = "            '{$fName}' => null,";
+                continue;
+            }
+
+            $valExpr = match ($fType) {
+                'integer', 'bigInteger' => '10',
+                'decimal', 'float' => '9.5',
+                'boolean' => 'true',
+                'date' => "'2026-01-15'",
+                'datetime', 'timestamp' => "'2026-01-15 10:00:00'",
+                'json' => "'{\"clave\":\"valor\"}'",
+                'text' => "'Descripcion de prueba {$fName}'",
+                default => "'Prueba {$fName}'",
+            };
+
+            $payloadLines[] = "            '{$fName}' => {$valExpr},";
+        }
+
+        $crudTestMethod = '';
+        if (!$hasBlockingRequiredField) {
+            $payloadBody = implode("\n", $payloadLines);
+            $crudTestMethod = <<<PHP
+
+    public function test_authorized_user_can_create_and_delete_record(): void
+    {
+        \$user = User::factory()->create();
+        foreach (['{$table}.index', '{$table}.store', '{$table}.destroy'] as \$permName) {
+            \$perm = Permission::firstOrCreate(['name' => \$permName, 'guard_name' => 'web']);
+            \$user->givePermissionTo(\$perm);
+        }
+
+        \$payload = [
+{$payloadBody}
+        ];
+
+        \$createResponse = \$this->actingAs(\$user)->post('/{$table}/nuevo', \$payload);
+        \$createResponse->assertRedirect();
+        \$this->assertDatabaseCount('{$table}', 1);
+
+        \$record = \\App\\Models\\Designer\\{$name}::query()->firstOrFail();
+        \$deleteResponse = \$this->actingAs(\$user)->post("/{$table}/elimina/{\$record->id}");
+        \$deleteResponse->assertRedirect();
+        \$this->assertDatabaseCount('{$table}', 0);
+    }
+PHP;
+        }
+
+        $code = <<<PHP
+<?php
+
+namespace Tests\Feature\Generated;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Permission;
+use Tests\TestCase;
+
+class {$name}Test extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_guest_is_redirected_from_index(): void
+    {
+        \$response = \$this->get('/{$table}');
+        \$response->assertRedirect();
+    }
+
+    public function test_authorized_user_can_list_records(): void
+    {
+        \$user = User::factory()->create();
+        \$perm = Permission::firstOrCreate(['name' => '{$table}.index', 'guard_name' => 'web']);
+        \$user->givePermissionTo(\$perm);
+
+        \$response = \$this->actingAs(\$user)->getJson('/{$table}');
+        \$response->assertOk()->assertJsonStructure(['{$pluralVar}']);
+    }
+
+    public function test_unauthorized_user_cannot_access_index(): void
+    {
+        \$user = User::factory()->create();
+
+        \$response = \$this->actingAs(\$user)->get('/{$table}');
+        \$response->assertRedirect();
+    }
+{$crudTestMethod}
+}
+PHP;
+
+        $dir = base_path('tests/Feature/Generated');
+        File::ensureDirectoryExists($dir);
+        $path = "{$dir}/{$name}Test.php";
+        File::put($path, $code . "\n");
 
         return $path;
     }
@@ -472,8 +621,8 @@ PHP;
                         $tableRows .= "                </td>\n";
                     } else if ($fType === 'boolean') {
                         $tableRows .= "                <td class=\"px-4 py-3 text-sm text-left\">\n";
-                        $tableRows .= "                  <span v-if=\"item.{$fName}\" class=\"px-2 py-0.5 rounded text-xs font-semibold bg-green-500/10 text-green-400 border border-green-500/20\">Sí</span>\n";
-                        $tableRows .= "                  <span v-else class=\"px-2 py-0.5 rounded text-xs font-semibold bg-red-500/10 text-red-400 border border-red-500/20\">No</span>\n";
+                        $tableRows .= "                  <BaseBadge v-if=\"item.{$fName}\" tone=\"success\" size=\"xs\">Sí</BaseBadge>\n";
+                        $tableRows .= "                  <BaseBadge v-else tone=\"danger\" size=\"xs\">No</BaseBadge>\n";
                         $tableRows .= "                </td>\n";
                     } else {
                         $tableRows .= "                <td class=\"px-4 py-3 text-sm text-slate-600 dark:text-slate-300 text-left\">{{ item.{$fName} }}</td>\n";
@@ -533,14 +682,14 @@ PHP;
                 $html .= "              <div class=\"block mb-3 text-left col-span-full\">\n";
                 $html .= "                <JetLabel value=\"Asociar {$relLabel}\" class=\"mb-1 text-slate-300 font-medium\" />\n";
                 $html .= "                <div class=\"space-y-2\">\n";
-                $html .= "                  <select @change=\"(e) => { const val = isNaN(e.target.value) ? e.target.value : Number(e.target.value); if (val && !form.{$relName}.includes(val)) { form.{$relName}.push(val); } e.target.value = ''; }\" class=\"w-full bg-dark-surface border border-dark-border rounded-xl text-xs text-slate-300 cursor-pointer py-2.5 px-3 focus:ring-1 focus:ring-brand-500 focus:border-brand-500 transition-colors duration-200\">\n";
+                $html .= "                  <BaseSelect surface=\"surface\" @change=\"(e) => { const val = isNaN(e.target.value) ? e.target.value : Number(e.target.value); if (val && !form.{$relName}.includes(val)) { form.{$relName}.push(val); } e.target.value = ''; }\">\n";
                 $html .= "                    <option value=\"\" disabled selected>Asociar nuevo...</option>\n";
                 $html .= "                    <option v-for=\"opt in {$optionsName}\" :key=\"opt.value\" :value=\"opt.value\" :disabled=\"form.{$relName}.includes(opt.value)\">{{ opt.name }}</option>\n";
-                $html .= "                  </select>\n";
-                $html .= "                  <div v-if=\"form.{$relName} && form.{$relName}.length > 0\" class=\"flex flex-wrap gap-1.5 p-2 bg-dark-surface/40 border border-dark-border rounded-xl\">\n";
-                $html .= "                    <span v-for=\"itemId in form.{$relName}\" :key=\"itemId\" class=\"inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-brand-500/10 text-brand-400 border border-brand-500/20 transition-all hover:bg-brand-500/20\">\n";
+                $html .= "                  </BaseSelect>\n";
+                $html .= "                  <div v-if=\"form.{$relName} && form.{$relName}.length > 0\" class=\"flex flex-wrap gap-1.5 p-2 bg-dark-base/50 border border-dark-border rounded-xl\">\n";
+                $html .= "                    <span v-for=\"itemId in form.{$relName}\" :key=\"itemId\" class=\"inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-brand-500/15 text-brand-300 border border-brand-500/30 transition hover:bg-brand-500/25\">\n";
                 $html .= "                      {{ ({$optionsName}.find(o => o.value === itemId) || {name: itemId}).name }}\n";
-                $html .= "                      <button type=\"button\" @click=\"form.{$relName} = form.{$relName}.filter(id => id !== itemId)\" class=\"hover:text-red-400 font-bold ml-1 transition-colors duration-150\">×</button>\n";
+                $html .= "                      <button type=\"button\" @click=\"form.{$relName} = form.{$relName}.filter(id => id !== itemId)\" class=\"hover:text-danger-fg font-bold ml-1 transition\">×</button>\n";
                 $html .= "                    </span>\n";
                 $html .= "                  </div>\n";
                 $html .= "                </div>\n";
@@ -564,9 +713,9 @@ PHP;
             
             if ($inputType === 'toggle' || $fType === 'boolean') {
                 $html = "";
-                $html .= "              <div class=\"flex items-center justify-between p-3 border border-dark-border rounded-xl mb-3 bg-dark-surface/30 col-span-full\">\n";
+                $html .= "              <div class=\"flex items-center justify-between p-3 border border-dark-border rounded-xl mb-3 bg-dark-base/50 col-span-full\">\n";
                 $html .= "                <JetLabel for=\"{$fName}\" value=\"{$fLabel}\" class=\"mb-0\" />\n";
-                $html .= "                <Toggle id=\"{$fName}\" v-model=\"form.{$fName}\" />\n";
+                $html .= "                <BaseSwitch id=\"{$fName}\" v-model=\"form.{$fName}\" :aria-label=\"'{$fLabel}'\" />\n";
                 $html .= "              </div>\n";
                 $html .= "              <JetInputError :message=\"error.{$fName}\" class=\"mt-1\" />\n";
                 return $html;
@@ -580,7 +729,7 @@ PHP;
                 }
                 $html .= "              <div class=\"block mb-3 text-left col-span-full\">\n";
                 $html .= "                <JetLabel for=\"{$fName}\" value=\"{$fLabel}\" class=\"mb-1\" />\n";
-                $html .= "                <div class=\"mt-1 flex items-center gap-4 p-4 border border-dashed border-dark-border rounded-xl bg-dark-surface/20 hover:bg-dark-surface/40 transition-colors duration-200\">\n";
+                $html .= "                <div class=\"mt-1 flex items-center gap-4 p-4 border border-dashed border-dark-border rounded-xl bg-dark-base/40 hover:bg-dark-base/70 transition\">\n";
                 $html .= "                  <div class=\"w-16 h-16 rounded-lg bg-dark-elevated flex items-center justify-center border border-dark-border overflow-hidden\">\n";
                 $html .= "                    <template v-if=\"form.{$fName} && typeof form.{$fName} === 'string'\">\n";
                 $html .= "                      <img :src=\"'/storage/' + form.{$fName}\" class=\"w-full h-full object-cover\" />\n";
@@ -589,14 +738,14 @@ PHP;
                 $html .= "                      <img :src=\"getPreviewUrl(form.{$fName})\" class=\"w-full h-full object-cover\" />\n";
                 $html .= "                    </template>\n";
                 $html .= "                    <template v-else>\n";
-                $html .= "                      <svg class=\"w-6 h-6 text-slate-500\" fill=\"none\" stroke=\"currentColor\" viewBox=\"0 0 24 24\"><path stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12\"></path></svg>\n";
+                $html .= "                      <LhunaIcon icon=\"file-arrow-up\" class=\"w-6 h-6 text-slate-500\" />\n";
                 $html .= "                    </template>\n";
                 $html .= "                  </div>\n";
                 $html .= "                  <div class=\"flex-1\">\n";
                 $html .= "                    <input type=\"file\" id=\"{$fName}\"{$acceptAttr} class=\"hidden\" ref=\"fileInput_{$fName}\" @change=\"(e) => { if (e.target.files[0]) { form.{$fName} = e.target.files[0]; } }\" />\n";
-                $html .= "                    <JetSecondaryButton type=\"button\" @click=\"\$refs.fileInput_{$fName}.click()\" class=\"text-xs py-1.5 px-3\">\n";
+                $html .= "                    <BaseButton variant=\"secondary\" size=\"xs\" type=\"button\" @click=\"\$refs.fileInput_{$fName}.click()\">\n";
                 $html .= "                      Seleccionar Archivo\n";
-                $html .= "                    </JetSecondaryButton>\n";
+                $html .= "                    </BaseButton>\n";
                 $html .= "                    <div class=\"text-[10px] text-slate-400 mt-1\">\n";
                 $html .= "                      {{ (form.{$fName} && typeof form.{$fName} === 'object') ? form.{$fName}.name : (form.{$fName} ? form.{$fName} : 'Ningún archivo seleccionado') }}\n";
                 $html .= "                    </div>\n";
@@ -617,15 +766,18 @@ PHP;
                 if (!in_array("  {$optionsName}: Array,", $optionsProps)) {
                     $optionsProps[] = "  {$optionsName}: Array,";
                 }
-                $html .= "                <Select id=\"{$fName}\" v-model=\"form.{$fName}\" :value=\"form.{$fName}\" class=\"mt-1 block w-full\" :options=\"{$optionsName}\" {$reqAttr} />\n";
+                $html .= "                <BaseSelect id=\"{$fName}\" v-model=\"form.{$fName}\" class=\"mt-1\" {$reqAttr}>\n";
+                $html .= "                  <option value=\"\" disabled>Seleccionar...</option>\n";
+                $html .= "                  <option v-for=\"opt in {$optionsName}\" :key=\"opt.value\" :value=\"opt.value\">{{ opt.name }}</option>\n";
+                $html .= "                </BaseSelect>\n";
             } elseif ($inputType === 'textarea') {
-                $html .= "                <Textarea id=\"{$fName}\" v-model=\"form.{$fName}\" class=\"mt-1 block w-full\" rows=\"3\" {$reqAttr} />\n";
+                $html .= "                <BaseInput id=\"{$fName}\" v-model=\"form.{$fName}\" multiline rows=\"3\" class=\"mt-1\" {$reqAttr} />\n";
             } elseif ($inputType === 'number' || $fType === 'integer' || $fType === 'decimal') {
-                $html .= "                <JetInput id=\"{$fName}\" v-model=\"form.{$fName}\" type=\"number\" step=\"any\" class=\"mt-1 block w-full\" {$reqAttr} />\n";
+                $html .= "                <BaseInput id=\"{$fName}\" v-model=\"form.{$fName}\" type=\"number\" step=\"any\" class=\"mt-1\" {$reqAttr} />\n";
             } elseif ($inputType === 'date') {
-                $html .= "                <JetInput id=\"{$fName}\" v-model=\"form.{$fName}\" type=\"date\" class=\"mt-1 block w-full\" {$reqAttr} />\n";
+                $html .= "                <BaseInput id=\"{$fName}\" v-model=\"form.{$fName}\" type=\"date\" class=\"mt-1\" {$reqAttr} />\n";
             } else {
-                $html .= "                <JetInput id=\"{$fName}\" v-model=\"form.{$fName}\" type=\"text\" class=\"mt-1 block w-full\" {$reqAttr} />\n";
+                $html .= "                <BaseInput id=\"{$fName}\" v-model=\"form.{$fName}\" type=\"text\" class=\"mt-1\" {$reqAttr} />\n";
             }
             $html .= "                <JetInputError :message=\"error.{$fName}\" class=\"mt-1\" />\n";
             $html .= "              </label>\n";
@@ -689,7 +841,7 @@ PHP;
 
         if (count($remainingB2m) > 0) {
             $modalInputsHtml .= "          <!-- Relaciones Muchos a Muchos -->\n";
-            $modalInputsHtml .= "          <div class=\"border border-dark-border p-4 rounded-xl mb-4 bg-dark-elevated/5\">\n";
+            $modalInputsHtml .= "          <div class=\"border border-dark-border p-4 rounded-xl mb-4 bg-dark-elevated/20\">\n";
             $modalInputsHtml .= "            <h4 class=\"text-xs font-bold uppercase tracking-wider text-slate-300 mb-3 text-left\">Relaciones Asociadas</h4>\n";
             $modalInputsHtml .= "            <div class=\"grid grid-cols-1 gap-4\">\n";
             foreach ($remainingB2m as $r) {
@@ -700,14 +852,14 @@ PHP;
                 $modalInputsHtml .= "              <div class=\"block mb-3 text-left\">\n";
                 $modalInputsHtml .= "                <JetLabel value=\"Asociar {$relLabel}\" class=\"mb-1 text-slate-300 font-medium\" />\n";
                 $modalInputsHtml .= "                <div class=\"space-y-2\">\n";
-                $modalInputsHtml .= "                  <select @change=\"(e) => { const val = isNaN(e.target.value) ? e.target.value : Number(e.target.value); if (val && !form.{$relName}.includes(val)) { form.{$relName}.push(val); } e.target.value = ''; }\" class=\"w-full bg-dark-surface border border-dark-border rounded-xl text-xs text-slate-300 cursor-pointer py-2.5 px-3 focus:ring-1 focus:ring-brand-500 focus:border-brand-500 transition-colors duration-200\">\n";
+                $modalInputsHtml .= "                  <BaseSelect surface=\"surface\" @change=\"(e) => { const val = isNaN(e.target.value) ? e.target.value : Number(e.target.value); if (val && !form.{$relName}.includes(val)) { form.{$relName}.push(val); } e.target.value = ''; }\">\n";
                 $modalInputsHtml .= "                    <option value=\"\" disabled selected>Asociar nuevo...</option>\n";
                 $modalInputsHtml .= "                    <option v-for=\"opt in {$optionsName}\" :key=\"opt.value\" :value=\"opt.value\" :disabled=\"form.{$relName}.includes(opt.value)\">{{ opt.name }}</option>\n";
-                $modalInputsHtml .= "                  </select>\n";
-                $modalInputsHtml .= "                  <div v-if=\"form.{$relName} && form.{$relName}.length > 0\" class=\"flex flex-wrap gap-1.5 p-2 bg-dark-surface/40 border border-dark-border rounded-xl\">\n";
-                $modalInputsHtml .= "                    <span v-for=\"itemId in form.{$relName}\" :key=\"itemId\" class=\"inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-brand-500/10 text-brand-400 border border-brand-500/20 transition-all hover:bg-brand-500/20\">\n";
+                $modalInputsHtml .= "                  </BaseSelect>\n";
+                $modalInputsHtml .= "                  <div v-if=\"form.{$relName} && form.{$relName}.length > 0\" class=\"flex flex-wrap gap-1.5 p-2 bg-dark-base/50 border border-dark-border rounded-xl\">\n";
+                $modalInputsHtml .= "                    <span v-for=\"itemId in form.{$relName}\" :key=\"itemId\" class=\"inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-brand-500/15 text-brand-300 border border-brand-500/30 transition hover:bg-brand-500/25\">\n";
                 $modalInputsHtml .= "                      {{ ({$optionsName}.find(o => o.value === itemId) || {name: itemId}).name }}\n";
-                $modalInputsHtml .= "                      <button type=\"button\" @click=\"form.{$relName} = form.{$relName}.filter(id => id !== itemId)\" class=\"hover:text-red-400 font-bold ml-1 transition-colors duration-150\">×</button>\n";
+                $modalInputsHtml .= "                      <button type=\"button\" @click=\"form.{$relName} = form.{$relName}.filter(id => id !== itemId)\" class=\"hover:text-danger-fg font-bold ml-1 transition\">×</button>\n";
                 $modalInputsHtml .= "                    </span>\n";
                 $modalInputsHtml .= "                  </div>\n";
                 $modalInputsHtml .= "                </div>\n";
@@ -1267,7 +1419,7 @@ class {{modelName}} extends Model
         {{fillableFields}}
     ];
 
-    {{relationMethods}}
+    {{castsBlock}}{{relationMethods}}
 
     public function scopeFiltros($query, array $filtros)
     {
@@ -1591,22 +1743,22 @@ import AppLayout from "@/Layouts/AppLayout.vue";
 import { useForm } from "@inertiajs/vue3";
 import { reactive, ref, toRefs, onMounted, onUnmounted, watch, computed } from "vue";
 import axios from "axios";
-import JetDialogModal from "@/Jetstream/DialogModal";
-import JetConfirmationModal from "@/Jetstream/ConfirmationModal";
-import JetInput from "@/Jetstream/Input.vue";
-import JetLabel from "@/Jetstream/Label.vue";
-import JetButton from "@/Jetstream/Button.vue";
-import JetSecondaryButton from "@/Jetstream/SecondaryButton.vue";
+import BaseButton from "@/Components/ui/BaseButton.vue";
+import BaseDialog from "@/Components/ui/BaseDialog.vue";
+import BaseBadge from "@/Components/ui/BaseBadge.vue";
+import BaseInput from "@/Components/ui/BaseInput.vue";
+import BaseSelect from "@/Components/ui/BaseSelect.vue";
+import BaseSwitch from "@/Components/ui/BaseSwitch.vue";
+import EmptyState from "@/Components/ui/EmptyState.vue";
+import LoadingSpinner from "@/Components/ui/LoadingSpinner.vue";
+import GlowCard from "@/Components/lhuna/GlowCard.vue";
+import LhunaIcon from "@/Components/lhuna/LhunaIcon.vue";
 import Tabla from "@/Components/Tabla.vue";
-import { notify } from "notiwind";
-import JetInputError from "@/Jetstream/InputError.vue";
-import JetDangerButton from "@/Jetstream/DangerButton.vue";
-import Select from "@/Components/Select.vue";
 import Buscador from "@/Components/Buscador.vue";
 import Ordena from "@/Components/Ordena.vue";
-import GlowCard from "@/Components/GlowCard.vue";
-import Textarea from "@/Components/Textarea.vue";
-import Toggle from "@/Components/Toggle.vue";
+import JetLabel from "@/Jetstream/Label.vue";
+import JetInputError from "@/Jetstream/InputError.vue";
+import { notify } from "@/composables/useToast";
 
 const props = defineProps({
   {{pluralVar}}: Object,
@@ -1818,29 +1970,29 @@ const borraRegistroDo = () => {
                   <p v-if="formDescription" class="text-xs text-slate-400 mt-1">{{ formDescription }}</p>
                 </div>
                 <div class="flex gap-2">
-                  <JetDangerButton v-if="accion === 'edit' && showDeleteAction" @click="estadoModalElimina = true" :disabled="form.processing">
-                    <font-awesome-icon icon="trash" class="mr-2" />
-                    Eliminar
-                  </JetDangerButton>
+                  <BaseButton v-if="accion === 'edit' && showDeleteAction" variant="danger" size="sm" @click="estadoModalElimina = true" :disabled="form.processing">
+                    <LhunaIcon icon="trash" class="w-3.5 h-3.5" />
+                    <span>Eliminar</span>
+                  </BaseButton>
                 </div>
               </div>
 
-              <form @submit.prevent="accion === 'new' ? nuevoRegistroDo : editaRegistroDo" class="space-y-4 w-full">
+              <form @submit.prevent="accion === 'new' ? nuevoRegistroDo() : editaRegistroDo()" class="space-y-4 w-full">
 {{modalInputs}}
-                
+
                 <div class="flex justify-between items-center pt-4 border-t border-dark-border">
-                  <div>
-                    <JetSecondaryButton @click="estadoModal = false" :disabled="form.processing" type="button">
-                      Cancelar
-                    </JetSecondaryButton>
-                  </div>
+                  <BaseButton variant="secondary" size="md" @click="estadoModal = false" :disabled="form.processing">
+                    Cancelar
+                  </BaseButton>
                   <div class="flex gap-3">
-                    <JetButton v-if="accion === 'new'" type="submit" :class="{ 'opacity-25': form.processing }" :disabled="form.processing">
-                      <font-awesome-icon icon="plus" class="mr-2" />Crear Registro
-                    </JetButton>
-                    <JetButton v-if="accion === 'edit'" type="submit" :class="{ 'opacity-25': form.processing }" :disabled="form.processing">
-                      <font-awesome-icon icon="floppy-disk" class="mr-2" />Guardar Cambios
-                    </JetButton>
+                    <BaseButton v-if="accion === 'new'" variant="primary" size="md" type="submit" :loading="form.processing">
+                      <LhunaIcon v-if="!form.processing" icon="plus" class="w-3.5 h-3.5" />
+                      <span>Crear Registro</span>
+                    </BaseButton>
+                    <BaseButton v-if="accion === 'edit'" variant="primary" size="md" type="submit" :loading="form.processing">
+                      <LhunaIcon v-if="!form.processing" icon="floppy-disk" class="w-3.5 h-3.5" />
+                      <span>Guardar Cambios</span>
+                    </BaseButton>
                   </div>
                 </div>
               </form>
@@ -1849,24 +2001,27 @@ const borraRegistroDo = () => {
             <!-- Standard List Layout -->
             <div v-else class="flex-1 min-h-0 flex flex-col" key="list">
               <Buscador
-                  v-model="buscar"
-                  :orderByObject="orderByObject"
-                  ruta="{{tableName}}"
-                  :filtros="filtros"
-                  :campos="campos"
-                  autofocus
-                />
+                v-model="buscar"
+                :orderByObject="orderByObject"
+                ruta="{{tableName}}"
+                :filtros="filtros"
+                :campos="campos"
+                autofocus
+              />
               <Tabla v-if="itemsLista.length > 0" heightClass="flex-1 min-h-0">
                 <template #col>
 {{tableCols}}
                   <th class="px-4 py-3 w-5 text-center sticky right-0 bg-dark-surface/50 border-l border-dark-border">
-                    <button 
-                        @click="nuevoRegistro" 
-                        class="inline-flex items-center justify-center px-3 py-2 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white rounded font-bold transition duration-200 shadow-md shadow-brand-500/20 hover:shadow-lg hover:shadow-brand-500/30"
-                        title="Agregar Nuevo"
+                    <BaseButton
+                      variant="primary"
+                      size="sm"
+                      icon-only
+                      title="Agregar Nuevo"
+                      aria-label="Agregar Nuevo"
+                      @click="nuevoRegistro"
                     >
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                    </button>
+                      <LhunaIcon icon="plus" class="w-4 h-4" />
+                    </BaseButton>
                   </th>
                 </template>
                 <template #row>
@@ -1877,14 +2032,17 @@ const borraRegistroDo = () => {
                   >
 {{tableRows}}
                     <td class="px-4 py-3 text-center sticky right-0 bg-dark-surface/50 border-l border-dark-border">
-                      <button
+                      <BaseButton
                         v-if="showEditAction"
-                        @click="editaRegistro(item)"
-                        class="inline-flex items-center justify-center px-3 py-2 bg-blue-500 hover:bg-blue-600 active:bg-blue-700 text-white rounded transition duration-200 shadow-md shadow-blue-500/20 hover:shadow-lg hover:shadow-blue-500/30"
+                        variant="secondary"
+                        size="sm"
+                        icon-only
                         title="Editar"
+                        aria-label="Editar"
+                        @click="editaRegistro(item)"
                       >
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
-                      </button>
+                        <LhunaIcon icon="square-pen" class="w-4 h-4" />
+                      </BaseButton>
                     </td>
                   </tr>
                   <tr ref="loadMoreTrigger" class="opacity-0 h-1">
@@ -1892,101 +2050,97 @@ const borraRegistroDo = () => {
                   </tr>
                 </template>
                 <template #pagination>
-                  <div class="px-4 py-2.5 border-t border-dark-border text-xs font-semibold tracking-wide text-slate-500 uppercase bg-dark-surface/50 bg-glass-gradient backdrop-blur-md flex justify-between items-center select-none">
+                  <div class="px-4 py-2.5 border-t border-dark-border text-xs font-semibold tracking-wide text-slate-500 uppercase bg-dark-surface/50 surface-glass flex justify-between items-center select-none">
                     <span>Mostrando {{ itemsLista.length }} de {{ {{pluralVar}}.total }} registros</span>
-                    <span v-if="loadingMore" class="flex items-center gap-1.5 text-brand-400">
-                      <font-awesome-icon icon="spinner" class="animate-spin" />
-                      Cargando más...
-                    </span>
-                    <span v-else-if="!hasMore && itemsLista.length > 0" class="text-slate-600 dark:text-slate-500">
+                    <LoadingSpinner v-if="loadingMore" size="sm" tone="brand" label="Cargando más..." />
+                    <span v-else-if="!hasMore && itemsLista.length > 0" class="text-slate-500">
                       Fin de la lista
                     </span>
                   </div>
                 </template>
               </Tabla>
-              <div v-else class="text-center p-5 text-slate-400 text-md">
-                Sin Registros
-                <br />
-                <button 
-                    @click="nuevoRegistro" 
-                    class="mt-2 inline-flex items-center justify-center px-4 py-2 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white rounded-lg font-semibold text-xs uppercase tracking-widest transition duration-200 shadow-md shadow-brand-500/20"
-                >
-                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                    Agregar Nuevo Registro
-                </button>
-              </div>
+              <EmptyState
+                v-else
+                title="Sin Registros"
+                description="No hay registros para mostrar en este catálogo."
+              >
+                <template #action>
+                  <BaseButton variant="primary" size="md" @click="nuevoRegistro">
+                    <LhunaIcon icon="plus" class="w-4 h-4" />
+                    <span>Agregar Nuevo Registro</span>
+                  </BaseButton>
+                </template>
+              </EmptyState>
             </div>
           </Transition>
-
         </div>
       </GlowCard>
     </div>
 
     <!-- Dialog Modal: Only used if layoutType is 'modal' -->
-    <form v-if="layoutType === 'modal'" class="flex flex-col" @submit.prevent="accion === 'new' ? nuevoRegistroDo : editaRegistroDo">
-      <JetDialogModal :show="estadoModal" @close="estadoModal = false" :max-width="modalWidth">
-        <template #title>
-          <div class="flex items-center justify-between w-full">
-            <div class="flex flex-col text-left">
-              <span class="font-bold text-lg text-slate-100">{{ accion === "new" ? "Crear {{modelName}}" : "Editar {{modelName}}" }}</span>
-              <span v-if="formDescription" class="text-xs text-slate-400 mt-1">{{ formDescription }}</span>
-            </div>
-            <JetDangerButton v-if="accion === 'edit' && showDeleteAction" @click="estadoModalElimina = true" class="text-xs py-1.5 px-3 uppercase" :disabled="form.processing">
-              <font-awesome-icon icon="trash" class="mr-1.5" />
-              Eliminar
-            </JetDangerButton>
-          </div>
-        </template>
-        <template #content>
+    <BaseDialog
+      v-if="layoutType === 'modal'"
+      v-model:open="estadoModal"
+      :max-width="modalWidth"
+      :title="accion === 'new' ? 'Crear {{modelName}}' : 'Editar {{modelName}}'"
+      :subtitle="formDescription"
+    >
+      <form @submit.prevent="accion === 'new' ? nuevoRegistroDo() : editaRegistroDo()">
+        <div class="p-4 max-h-[68dvh] overflow-y-auto custom-scrollbar">
 {{modalInputs}}
-        </template>
-        <template #footer>
-          <div class="w-1/2">
-            <JetSecondaryButton @click="estadoModal = false" class="bg-opacity-95" type="button" :disabled="form.processing">Cancelar</JetSecondaryButton>
-          </div>
-          <div class="w-1/2">
-            <JetButton v-if="accion === 'new'" @click="nuevoRegistroDo" :class="{ 'opacity-25': form.processing }" :disabled="form.processing" class="float-right">
-              <template v-slot>
-                <template v-if="form.processing">
-                  <font-awesome-icon icon="spinner" class="mr-2 animate-spin" />Creando...
-                </template>
-                <template v-else>
-                  <font-awesome-icon icon="plus" class="mr-2" />Crear Registro
-                </template>
-              </template>
-            </JetButton>
-            <JetButton v-if="accion === 'edit'" @click="editaRegistroDo" :class="{ 'opacity-25': form.processing }" class="float-right" :disabled="form.processing">
-              <template v-slot>
-                <template v-if="form.processing">
-                  <font-awesome-icon icon="spinner" class="mr-2 animate-spin" />Guardando...
-                </template>
-                <template v-else>
-                  <font-awesome-icon icon="floppy-disk" class="mr-2" />Guardar Cambios
-                </template>
-              </template>
-            </JetButton>
-          </div>
-        </template>
-      </JetDialogModal>
-    </form>
+        </div>
 
-    <JetConfirmationModal :show="estadoModalElimina" @close="estadoModalElimina = false">
-      <template #title>Eliminar registro</template>
-      <template #content>
-        <h4 class="block mb-1 text-lg text-left text-slate-100">¿Realmente desea eliminar este registro?</h4>
-        <span class="text-red-500 float-left">Esta acción no se puede deshacer.</span>
-      </template>
+        <div class="px-4 py-3 border-t border-dark-border flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <BaseButton variant="secondary" size="sm" @click="estadoModal = false" :disabled="form.processing">
+              Cancelar
+            </BaseButton>
+            <BaseButton
+              v-if="accion === 'edit' && showDeleteAction"
+              variant="danger"
+              size="sm"
+              :disabled="form.processing"
+              @click="estadoModalElimina = true"
+            >
+              <LhunaIcon icon="trash" class="w-3.5 h-3.5" />
+              <span>Eliminar</span>
+            </BaseButton>
+          </div>
+          <div>
+            <BaseButton v-if="accion === 'new'" variant="primary" size="sm" type="submit" :loading="form.processing">
+              <LhunaIcon v-if="!form.processing" icon="plus" class="w-3.5 h-3.5" />
+              <span>{{ form.processing ? 'Creando...' : 'Crear Registro' }}</span>
+            </BaseButton>
+            <BaseButton v-if="accion === 'edit'" variant="primary" size="sm" type="submit" :loading="form.processing">
+              <LhunaIcon v-if="!form.processing" icon="floppy-disk" class="w-3.5 h-3.5" />
+              <span>{{ form.processing ? 'Guardando...' : 'Guardar Cambios' }}</span>
+            </BaseButton>
+          </div>
+        </div>
+      </form>
+    </BaseDialog>
+
+    <BaseDialog
+      v-model:open="estadoModalElimina"
+      max-width="md"
+      title="Eliminar registro"
+      subtitle="Esta acción no se puede deshacer."
+    >
+      <div class="p-4">
+        <p class="text-sm text-slate-200">¿Realmente desea eliminar este registro?</p>
+      </div>
       <template #footer>
-        <div class="w-1/2">
-          <JetSecondaryButton @click="estadoModalElimina = false" class="bg-opacity-95" type="button" :disabled="form.processing">Cancelar</JetSecondaryButton>
-        </div>
-        <div class="w-1/2">
-          <JetDangerButton @click="borraRegistroDo" :class="{ 'opacity-25': form.processing }" :disabled="form.processing" class="float-right">
-            <font-awesome-icon icon="trash" class="mr-2" />Eliminar Registro
-          </JetDangerButton>
+        <div class="flex items-center justify-between gap-2">
+          <BaseButton variant="secondary" size="sm" @click="estadoModalElimina = false" :disabled="form.processing">
+            Cancelar
+          </BaseButton>
+          <BaseButton variant="danger" solid size="sm" :loading="form.processing" @click="borraRegistroDo">
+            <LhunaIcon v-if="!form.processing" icon="trash" class="w-3.5 h-3.5" />
+            <span>Eliminar Registro</span>
+          </BaseButton>
         </div>
       </template>
-    </JetConfirmationModal>
+    </BaseDialog>
   </AppLayout>
 </template>
 
@@ -2114,7 +2268,7 @@ VUE;
         $newBlock = "    {$startComment}\n" . rtrim($relationMethods) . "\n    {$endComment}";
 
         if (str_contains($content, $startComment) && str_contains($content, $endComment)) {
-            $pattern = '/' . preg_quote($startComment, '/') . '.*?' . preg_quote($endComment, '/') . '/s';
+            $pattern = '/[ \t]*' . preg_quote($startComment, '/') . '.*?' . preg_quote($endComment, '/') . '/s';
             $newContent = preg_replace($pattern, $newBlock, $content);
         } else {
             $pos = strrpos($content, '}');
@@ -2227,9 +2381,9 @@ import AppLayout from "@/Layouts/AppLayout.vue";
 import { ref, computed } from "vue";
 import { router } from "@inertiajs/vue3";
 import axios from "axios";
-import { notify } from "notiwind";
-import GlowCard from "@/Components/GlowCard.vue";
-import JetInput from "@/Jetstream/Input.vue";
+import { notify } from "@/composables/useToast";
+import GlowCard from "@/Components/lhuna/GlowCard.vue";
+import BaseInput from "@/Components/ui/BaseInput.vue";
 import JetLabel from "@/Jetstream/Label.vue";
 
 const props = defineProps({
@@ -2303,11 +2457,10 @@ const toggleAssociation = async (targetId) => {
           Seleccionar Registro Origen
         </h3>
         <div class="mb-3">
-          <JetInput 
-            v-model="searchSource" 
-            type="text" 
-            placeholder="Buscar..." 
-            class="w-full text-sm"
+          <BaseInput
+            v-model="searchSource"
+            type="text"
+            placeholder="Buscar..."
           />
         </div>
         <div class="flex-1 overflow-y-auto space-y-1.5 custom-scrollbar pr-1">
@@ -2344,11 +2497,10 @@ const toggleAssociation = async (targetId) => {
             <p class="text-[10px] text-slate-500 mt-0.5">Marca o desmarca los elementos para asociarlos.</p>
           </div>
           <div class="mb-3">
-            <JetInput 
-              v-model="searchTarget" 
-              type="text" 
-              placeholder="Filtrar opciones..." 
-              class="w-full text-sm"
+            <BaseInput
+              v-model="searchTarget"
+              type="text"
+              placeholder="Filtrar opciones..."
             />
           </div>
           <div class="flex-1 overflow-y-auto space-y-1.5 custom-scrollbar pr-1">

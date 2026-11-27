@@ -28,11 +28,15 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->loadMigrationsFrom(database_path('migrations/designer'));
 
-        // Reset designer files automatically when running migrate:fresh
+        // Reset designer files automatically when running migrate:fresh outside tests
         \Illuminate\Support\Facades\Event::listen(
             \Illuminate\Console\Events\CommandStarting::class,
             function (\Illuminate\Console\Events\CommandStarting $event) {
-                if ($event->command === 'migrate:fresh') {
+                if (
+                    $event->command === 'migrate:fresh'
+                    && !$this->app->runningUnitTests()
+                    && !$this->app->environment('testing')
+                ) {
                     \Illuminate\Support\Facades\Artisan::call('designer:reset');
                 }
             }

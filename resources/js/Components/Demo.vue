@@ -19,7 +19,7 @@ import DatePicker from '@/Components/DatePicker.vue';
 import Tabla from '@/Components/Tabla.vue';
 import Tabs from '@/Components/Tabs.vue';
 import DialogModal from '@/Jetstream/DialogModal.vue';
-import { notify } from "notiwind";
+import { notify } from "@/composables/useToast";
 import GlowCard from '@/Components/GlowCard.vue';
 const colorThemes = [
   { value: 'slate', name: 'Pizarra', colorClass: 'bg-slate-500', bgClass: 'bg-slate-500', borderClass: 'border-slate-500', textClass: 'text-slate-500' },
